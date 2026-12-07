@@ -1,0 +1,407 @@
+"""Request/response models (the public API contract; see docs/API.md)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: dict[str, Any] = {}
+    request_id: str | None = None
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
+
+
+# ----------------------------------------------------------------------------- auth / users
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=1024)
+
+
+class MembershipOut(BaseModel):
+    institution_id: uuid.UUID
+    institution_name: str
+    institution_slug: str
+    role: str
+    status: str
+
+
+class UserOut(ORM):
+    id: uuid.UUID
+    email: str
+    display_name: str
+    is_active: bool
+    is_platform_admin: bool
+    preferred_language: str
+    created_at: datetime
+    last_login_at: datetime | None = None
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    memberships: list[MembershipOut]
+
+
+class LoginResponse(MeOut):
+    csrf_token: str
+    session_expires_at: datetime
+
+
+class SessionOut(MeOut):
+    session_expires_at: datetime
+
+
+class UpdateMeRequest(BaseModel):
+    display_name: str | None = Field(default=None, max_length=200)
+    preferred_language: Literal["en", "el"] | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(max_length=1024)
+    new_password: str = Field(max_length=1024)
+
+
+class InstitutionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    slug: str = Field(min_length=1, max_length=80)
+
+
+class InstitutionOut(ORM):
+    id: uuid.UUID
+    name: str
+    slug: str
+    status: str
+    created_at: datetime
+
+
+class MemberCreate(BaseModel):
+    email: str = Field(max_length=320)
+    display_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(max_length=1024)
+    role: Literal["teacher", "institution_admin"] = "teacher"
+
+
+class MemberOut(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    display_name: str
+    role: str
+    status: str
+    is_active: bool
+
+
+class MemberUpdate(BaseModel):
+    status: Literal["active", "suspended"] | None = None
+    account_active: bool | None = None
+
+
+# ----------------------------------------------------------------------------- teaching
+
+
+class ClassroomCreate(BaseModel):
+    institution_id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=200)
+    code: str | None = Field(default=None, max_length=60)
+    academic_term: str | None = Field(default=None, max_length=60)
+
+
+class ClassroomUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(default=None, max_length=60)
+    academic_term: str | None = Field(default=None, max_length=60)
+    status: Literal["active", "archived"] | None = None
+
+
+class ClassroomOut(ORM):
+    id: uuid.UUID
+    institution_id: uuid.UUID
+    name: str
+    code: str | None
+    academic_term: str | None
+    status: str
+    created_at: datetime
+
+
+class ClassroomTeacherAdd(BaseModel):
+    user_id: uuid.UUID
+
+
+class ClassroomTeacherOut(ORM):
+    classroom_id: uuid.UUID
+    user_id: uuid.UUID
+    role: str
+
+
+class StudentsCreate(BaseModel):
+    count: int = Field(default=1, ge=1, le=500)
+    external_refs: list[str] | None = Field(
+        default=None, max_length=2000,
+        description="Optional institutional identifiers; only a keyed hash is stored, never the value.")
+
+
+class StudentOut(ORM):
+    id: uuid.UUID
+    pseudonym: str
+    created_at: datetime
+
+
+class AssignmentCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str | None = Field(default=None, max_length=10_000)
+    due_at: datetime | None = None
+
+
+class AssignmentOut(ORM):
+    id: uuid.UUID
+    classroom_id: uuid.UUID
+    title: str
+    description: str | None
+    due_at: datetime | None
+    status: str
+    created_at: datetime
+
+
+class SubmissionOut(ORM):
+    id: uuid.UUID
+    assignment_id: uuid.UUID
+    student_id: uuid.UUID | None
+    document_id: uuid.UUID
+    attempt_number: int
+    submitted_at: datetime
+
+
+# ----------------------------------------------------------------------------- documents / jobs
+
+
+class JobProgress(BaseModel):
+    stages_completed: int
+    stages_total: int
+    fraction: float | None
+    current_stage: str | None
+
+
+class JobStageOut(ORM):
+    seq: int
+    stage: str
+    status: str
+    attempt: int
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class JobError(BaseModel):
+    code: str
+    message: str | None = None
+    retryable: bool | None = None
+
+
+class JobOut(BaseModel):
+    id: uuid.UUID
+    job_type: str
+    document_version_id: uuid.UUID
+    status: str
+    progress: JobProgress
+    attempts: int
+    max_attempts: int
+    manual_retries: int
+    cancel_requested: bool
+    error: JobError | None
+    queued_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    stages: list[JobStageOut]
+
+
+class ExtractionWarningOut(BaseModel):
+    code: str
+    message: str
+    page: int | None = None
+    detail: dict[str, Any] = {}
+
+
+class LanguageOut(BaseModel):
+    primary_language: str
+    confidence: float
+    is_mixed: bool
+    insufficient_text: bool
+    distribution: dict[str, int]
+    script: str
+    method: str
+
+
+class VersionOut(BaseModel):
+    id: uuid.UUID
+    version_number: int
+    original_filename: str
+    detected_format: str
+    detected_mime: str
+    declared_mime: str | None
+    size_bytes: int
+    sha256: str
+    processing_status: str
+    extraction_status: str | None
+    extractor: str | None
+    page_count: int | None
+    word_count: int | None
+    char_count: int | None
+    language: LanguageOut | None
+    warnings: list[ExtractionWarningOut]
+    processed_at: datetime | None
+    created_at: datetime
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    institution_id: uuid.UUID
+    classroom_id: uuid.UUID | None
+    owner_user_id: uuid.UUID | None
+    title: str
+    source_type: str
+    duplicate_of_document_id: uuid.UUID | None
+    created_at: datetime
+    version: VersionOut
+    job: JobOut | None
+    submission: SubmissionOut | None = None
+
+
+class DocumentList(BaseModel):
+    items: list[DocumentOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class PasteRequest(BaseModel):
+    text: str = Field(min_length=1)
+    title: str | None = Field(default=None, max_length=300)
+    institution_id: uuid.UUID | None = None
+    classroom_id: uuid.UUID | None = None
+    assignment_id: uuid.UUID | None = None
+    student_id: uuid.UUID | None = None
+    allow_duplicate: bool = False
+
+
+class TextOut(BaseModel):
+    document_id: uuid.UUID
+    version_id: uuid.UUID
+    offset: int
+    length: int
+    total_chars: int
+    text: str
+    text_sha256: str
+    layer: Literal["raw_extracted"] = "raw_extracted"
+
+
+class BlockOut(BaseModel):
+    id: uuid.UUID
+    seq: int
+    block_type: str
+    start_offset: int
+    end_offset: int
+    page_number: int | None
+    paragraph_index: int | None
+    section_path: list[str]
+    bbox: dict[str, Any] | None
+    extraction_method: str
+    quality: dict[str, Any]
+    language: str | None
+    language_confidence: float | None
+    word_count: int
+    metadata: dict[str, Any]
+    text: str
+
+
+class BlockList(BaseModel):
+    items: list[BlockOut]
+    total: int
+
+
+class SentenceOut(BaseModel):
+    seq: int
+    block_id: uuid.UUID
+    start_offset: int
+    end_offset: int
+    word_count: int
+    language: str | None
+    language_confidence: float | None
+
+
+class SentenceList(BaseModel):
+    items: list[SentenceOut]
+    total: int
+
+
+class QualifyingSegmentOut(BaseModel):
+    block_id: uuid.UUID
+    start_offset: int
+    end_offset: int
+    word_count: int
+    qualifying: bool
+    exclusion_reason: str | None
+
+
+class QualificationOut(BaseModel):
+    status: str
+    eligible: bool
+    policy_version: str
+    qualifying_word_count: int
+    total_word_count: int
+    excluded_word_count: int
+    primary_language: str
+    exclusion_summary: dict[str, int]
+    policy: dict[str, Any]
+    segments: list[QualifyingSegmentOut]
+    note: str = ("Eligibility for AI-writing analysis is an application policy. It does not mean that an "
+                 "AI-writing model is available or that any analysis has been performed.")
+
+
+class EngineStatusOut(BaseModel):
+    engine: str
+    code: str
+    available: bool
+    reason: str
+
+
+class AnalysisRunOut(ORM):
+    id: uuid.UUID
+    engine: str
+    status: str
+    status_reason: str | None
+    engine_version: str | None
+    result_summary: dict[str, Any] | None
+    created_at: datetime
+
+
+class AnalysesOut(BaseModel):
+    engines: list[EngineStatusOut]
+    runs: list[AnalysisRunOut]
+
+
+class AnalysisRequest(BaseModel):
+    engines: list[Literal["ai_writing", "similarity", "translated_similarity", "integrity"]] = Field(min_length=1)
+
+
+class CapabilityOut(BaseModel):
+    code: str
+    available: bool
+    category: str
+    detail: str
+
+
+class HealthOut(BaseModel):
+    status: Literal["ok", "degraded"]
+    components: dict[str, str]

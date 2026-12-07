@@ -1,0 +1,103 @@
+# Local deployment of the full stack. Secrets come from .env (copy .env.example and fill it in).
+#   docker compose up --build
+#   docker compose run --rm api academicguard create-institution --name "..." --slug ...
+#   docker compose run --rm api academicguard create-admin --email ... --institution ... --platform-admin
+name: academicguard
+
+x-backend-env: &backend-env
+  AG_ENVIRONMENT: ${AG_ENVIRONMENT:-production}
+  AG_DATABASE_URL: postgresql+psycopg://academicguard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/academicguard
+  AG_REDIS_URL: redis://redis:6379/0
+  AG_SECRET_KEY: ${AG_SECRET_KEY:?set AG_SECRET_KEY in .env}
+  AG_COOKIE_SECURE: ${AG_COOKIE_SECURE:-true}
+  AG_JOB_DISPATCH: celery
+  AG_OCR_ENABLED: ${AG_OCR_ENABLED:-true}
+  AG_LOG_LEVEL: ${AG_LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    # pgvector image so the optional vector extension is available to later phases; Phase 1 does not enable it.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: academicguard
+      POSTGRES_USER: academicguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academicguard -d academicguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    # Valkey: BSD-3-licensed, Redis-protocol-compatible broker (Redis >= 7.4 is no longer BSD-licensed).
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
+    image: academicguard-backend:local
+    environment: *backend-env
+    command: ["academicguard", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: academicguard-backend:local
+    environment: *backend-env
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    image: academicguard-backend:local
+    environment: *backend-env
+    command: ["celery", "-A", "ag_worker.main", "worker", "--loglevel", "INFO", "--concurrency", "${AG_WORKER_CONCURRENCY:-2}", "--queues", "academicguard"]
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    image: academicguard-backend:local
+    environment: *backend-env
+    command: ["celery", "-A", "ag_worker.main", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        AG_API_ORIGIN: http://api:8000
+    image: academicguard-web:local
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:

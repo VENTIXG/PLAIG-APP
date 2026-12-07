@@ -1,0 +1,12 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/.next
+var
+tests
+docs
+ml
+.env
+*.log

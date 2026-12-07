@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import redis
+from ag_core.authz import Principal
+from ag_core.config import get_settings
+from ag_core.services.capabilities import capabilities_dict
+from ag_core.storage import get_storage
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from .. import schemas
+from ..deps import current_principal, get_db
+
+router = APIRouter(prefix="/system", tags=["system"])
+
+
+@router.get("/health", response_model=schemas.HealthOut)
+def health(response: Response, db: Session = Depends(get_db)):
+    """Readiness of the database, broker and storage. Contains no versions or configuration."""
+    components: dict[str, str] = {}
+    try:
+        db.execute(text("SELECT 1"))
+        components["database"] = "ok"
+    except Exception:  # noqa: BLE001
+        components["database"] = "unavailable"
+    try:
+        client = redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=2, socket_timeout=2)
+        client.ping()
+        components["broker"] = "ok"
+    except Exception:  # noqa: BLE001
+        components["broker"] = "unavailable"
+    try:
+        storage = get_storage()
+        components["storage"] = "ok" if storage.staging_dir() else "unavailable"
+    except Exception:  # noqa: BLE001
+        components["storage"] = "unavailable"
+    ok = all(v == "ok" for v in components.values())
+    if not ok:
+        response.status_code = 503
+    return schemas.HealthOut(status="ok" if ok else "degraded", components=components)
+
+
+@router.get("/capabilities", response_model=list[schemas.CapabilityOut])
+def capabilities(db: Session = Depends(get_db), _principal: Principal = Depends(current_principal)):
+    """What this installation can actually do. Unavailable engines are reported explicitly."""
+    return capabilities_dict(db)

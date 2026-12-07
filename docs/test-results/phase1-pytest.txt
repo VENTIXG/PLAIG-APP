@@ -1,0 +1,149 @@
+# Command: .venv/bin/pytest -q -rA   (2026-12-07, Python 3.12.3, PostgreSQL 16.15, Redis 7.0.15, Tesseract 5.3.4)
+# Output filtered to result lines only.
+=============================== warnings summary ===============================
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+{"ts": "2026-12-07T14:13:12+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job 80f52075-1d05-4085-8ac2-effc99abf169 failed with MALFORMED_DOCUMENT"}
+WARNING  academicguard.jobs:jobs.py:418 job 80f52075-1d05-4085-8ac2-effc99abf169 failed with MALFORMED_DOCUMENT
+{"ts": "2026-12-07T14:13:12+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job 98136877-8b0b-40ca-a830-5ac7c71c0612 failed with PASSWORD_PROTECTED"}
+WARNING  academicguard.jobs:jobs.py:418 job 98136877-8b0b-40ca-a830-5ac7c71c0612 failed with PASSWORD_PROTECTED
+{"ts": "2026-12-07T14:13:22+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT"}
+{"ts": "2026-12-07T14:13:22+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT"}
+{"ts": "2026-12-07T14:13:22+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT"}
+WARNING  academicguard.jobs:jobs.py:418 job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT
+WARNING  academicguard.jobs:jobs.py:418 job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT
+WARNING  academicguard.jobs:jobs.py:418 job fbd39c4e-d2b3-4ffa-b87b-93e5f382999d failed with MALFORMED_DOCUMENT
+{"ts": "2026-12-07T14:13:25+0000", "level": "WARNING", "logger": "academicguard.jobs", "msg": "job ced7e50b-2f19-4afd-bee8-c9bb70d62669 failed with DOCUMENT_PROCESSING_ERROR"}
+WARNING  academicguard.jobs:jobs.py:418 job ced7e50b-2f19-4afd-bee8-c9bb70d62669 failed with DOCUMENT_PROCESSING_ERROR
+PASSED tests/integration/test_auth.py::test_account_creation_hashes_with_argon2id
+PASSED tests/integration/test_auth.py::test_weak_password_rejected
+PASSED tests/integration/test_auth.py::test_duplicate_email_rejected_case_insensitive
+PASSED tests/integration/test_auth.py::test_login_logout_flow
+PASSED tests/integration/test_auth.py::test_logout_revokes_server_side
+PASSED tests/integration/test_auth.py::test_incorrect_credentials
+PASSED tests/integration/test_auth.py::test_login_rate_limiting
+PASSED tests/integration/test_auth.py::test_unauthenticated_requests_rejected
+PASSED tests/integration/test_auth.py::test_csrf_required_for_state_changes
+PASSED tests/integration/test_auth.py::test_session_idle_and_absolute_expiry
+PASSED tests/integration/test_auth.py::test_account_deactivation_revokes_sessions
+PASSED tests/integration/test_auth.py::test_password_change
+PASSED tests/integration/test_auth.py::test_no_public_registration
+PASSED tests/integration/test_auth.py::test_admin_cli_creates_admin
+PASSED tests/integration/test_auth.py::test_login_audited_without_secrets
+PASSED tests/integration/test_authz.py::test_owner_can_read_everything
+PASSED tests/integration/test_authz.py::test_cross_institution_reads_rejected
+PASSED tests/integration/test_authz.py::test_cross_institution_writes_rejected
+PASSED tests/integration/test_authz.py::test_cross_institution_admin_rejected
+PASSED tests/integration/test_authz.py::test_same_institution_teacher_without_classroom_access
+PASSED tests/integration/test_authz.py::test_institution_admin_sees_institution_data
+PASSED tests/integration/test_authz.py::test_platform_admin_has_no_implicit_document_access
+PASSED tests/integration/test_authz.py::test_teacher_cannot_use_platform_admin_endpoints
+PASSED tests/integration/test_authz.py::test_random_ids_are_404
+PASSED tests/integration/test_authz.py::test_deactivated_membership_loses_access
+PASSED tests/integration/test_celery_worker.py::test_worker_processes_uploaded_documents
+PASSED tests/integration/test_documents_api.py::test_upload_each_format_end_to_end[greek_english.pdf-application/pdf-\u0397 \u03c4\u03b5\u03c7\u03bd\u03b7\u03c4\u03ae \u03bd\u03bf\u03b7\u03bc\u03bf\u03c3\u03cd\u03bd\u03b7 \u03b5\u03c0\u03b7\u03c1\u03b5\u03ac\u03b6\u03b5\u03b9]
+PASSED tests/integration/test_documents_api.py::test_upload_each_format_end_to_end[rich.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-\u0395\u03b9\u03c3\u03b1\u03b3\u03c9\u03b3\u03ae]
+PASSED tests/integration/test_documents_api.py::test_upload_each_format_end_to_end[english.txt-text/plain-Academic integrity depends on trust]
+PASSED tests/integration/test_documents_api.py::test_upload_each_format_end_to_end[greek_cp1253.txt-text/plain-\u03a3\u03a5\u039c\u03a0\u0395\u03a1\u0391\u03a3\u039c\u0391\u03a4\u0391]
+PASSED tests/integration/test_documents_api.py::test_upload_each_format_end_to_end[greek.rtf-application/rtf-\u039a\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1 \u03ba\u03cc\u03c3\u03bc\u03b5]
+PASSED tests/integration/test_documents_api.py::test_greek_pdf_language_and_mixed_detection
+PASSED tests/integration/test_documents_api.py::test_original_file_preserved_byte_for_byte
+PASSED tests/integration/test_documents_api.py::test_unicode_filename
+PASSED tests/integration/test_documents_api.py::test_pasted_text
+PASSED tests/integration/test_documents_api.py::test_invalid_file_signature_rejected
+PASSED tests/integration/test_documents_api.py::test_oversized_upload_rejected_and_not_stored
+PASSED tests/integration/test_documents_api.py::test_empty_upload_rejected
+PASSED tests/integration/test_documents_api.py::test_malformed_document_fails_job_with_structured_error
+PASSED tests/integration/test_documents_api.py::test_password_protected_pdf
+PASSED tests/integration/test_documents_api.py::test_scanned_pdf_without_ocr_is_not_reported_as_analysed
+PASSED tests/integration/test_documents_api.py::test_duplicate_upload_detection
+PASSED tests/integration/test_documents_api.py::test_qualification_endpoint_and_boundaries
+PASSED tests/integration/test_documents_api.py::test_document_deletion_removes_everything
+PASSED tests/integration/test_documents_api.py::test_only_authorised_users_can_delete
+PASSED tests/integration/test_documents_api.py::test_document_list_and_status
+PASSED tests/integration/test_documents_api.py::test_upload_to_assignment_creates_submission
+PASSED tests/integration/test_documents_api.py::test_document_text_not_written_to_logs
+PASSED tests/integration/test_documents_api.py::test_retention_policy_deletes_expired_documents_only
+PASSED tests/integration/test_jobs.py::test_queued_job_reports_real_state
+PASSED tests/integration/test_jobs.py::test_cancel_queued_job_and_runner_respects_it
+PASSED tests/integration/test_jobs.py::test_cancel_running_job_is_cooperative
+PASSED tests/integration/test_jobs.py::test_retry_after_cancel_then_process
+PASSED tests/integration/test_jobs.py::test_retry_limit
+PASSED tests/integration/test_jobs.py::test_reprocessing_is_idempotent
+PASSED tests/integration/test_jobs.py::test_duplicate_job_creation_rejected_by_idempotency_key
+PASSED tests/integration/test_jobs.py::test_concurrent_worker_is_rejected_while_lease_is_live
+PASSED tests/integration/test_jobs.py::test_stale_running_job_is_recovered
+PASSED tests/integration/test_jobs.py::test_stale_job_fails_when_attempts_exhausted
+PASSED tests/integration/test_jobs.py::test_missing_original_fails_validation
+PASSED tests/integration/test_jobs.py::test_broker_outage_leaves_job_queued
+PASSED tests/integration/test_jobs.py::test_analyses_report_unavailable_engines_without_scores
+PASSED tests/integration/test_jobs.py::test_capabilities_are_truthful
+PASSED tests/integration/test_jobs.py::test_health_endpoint
+PASSED tests/integration/test_jobs.py::test_error_responses_are_structured_without_internals
+PASSED tests/integration/test_migrations.py::test_upgrade_creates_schema_and_seeds_roles
+PASSED tests/integration/test_migrations.py::test_models_match_migrations
+PASSED tests/integration/test_migrations.py::test_downgrade_and_reupgrade
+PASSED tests/unit/test_config.py::test_server_secret_fails_closed
+PASSED tests/unit/test_docproc.py::test_detect_formats
+PASSED tests/unit/test_docproc.py::test_extension_alone_is_not_trusted
+PASSED tests/unit/test_docproc.py::test_mime_mismatch_rejected
+PASSED tests/unit/test_docproc.py::test_binary_signatures_rejected
+PASSED tests/unit/test_docproc.py::test_zip_that_is_not_docx_rejected
+PASSED tests/unit/test_docproc.py::test_encrypted_ooxml_container_detected
+PASSED tests/unit/test_docproc.py::test_sanitize_filename_unicode_and_traversal
+PASSED tests/unit/test_docproc.py::test_pdf_greek_english_extraction
+PASSED tests/unit/test_docproc.py::test_pdf_password_protected
+PASSED tests/unit/test_docproc.py::test_pdf_malformed
+PASSED tests/unit/test_docproc.py::test_pdf_page_limit
+PASSED tests/unit/test_docproc.py::test_pdf_image_only_ocr_unavailable_is_reported_not_analysed
+PASSED tests/unit/test_docproc.py::test_pdf_partial_when_some_pages_need_ocr
+PASSED tests/unit/test_docproc.py::test_pdf_ocr_greek_when_available
+PASSED tests/unit/test_docproc.py::test_ocr_status_codes
+PASSED tests/unit/test_docproc.py::test_docx_structure
+PASSED tests/unit/test_docproc.py::test_docx_bibliography_classification
+PASSED tests/unit/test_docproc.py::test_docx_zip_bomb_rejected
+PASSED tests/unit/test_docproc.py::test_docx_entry_count_limit
+PASSED tests/unit/test_docproc.py::test_docx_corrupt
+PASSED tests/unit/test_docproc.py::test_docx_macros_flagged_not_executed
+PASSED tests/unit/test_docproc.py::test_txt_encodings
+PASSED tests/unit/test_docproc.py::test_txt_utf16_and_crlf_preserved
+PASSED tests/unit/test_docproc.py::test_decode_nul_bytes_are_offset_preserving
+PASSED tests/unit/test_docproc.py::test_rtf_greek_codepage_unicode_table_footnote
+PASSED tests/unit/test_docproc.py::test_rtf_malformed
+PASSED tests/unit/test_docproc.py::test_sandbox_memory_limit
+PASSED tests/unit/test_docproc.py::test_text_length_limit
+PASSED tests/unit/test_docproc.py::test_mixed_language_extraction
+PASSED tests/unit/test_docproc.py::test_ai_eligibility_boundaries[299-INSUFFICIENT_QUALIFYING_TEXT]
+PASSED tests/unit/test_docproc.py::test_ai_eligibility_boundaries[300-QUALIFIES]
+PASSED tests/unit/test_docproc.py::test_ai_eligibility_boundaries[30000-QUALIFIES]
+PASSED tests/unit/test_docproc.py::test_ai_eligibility_boundaries[30001-EXCEEDS_MAXIMUM_LENGTH]
+PASSED tests/unit/test_docproc.py::test_qualifying_exclusions_recorded_with_reasons
+PASSED tests/unit/test_docproc.py::test_qualifying_unsupported_language_and_greeklish
+PASSED tests/unit/test_docproc.py::test_qualifying_poor_extraction
+PASSED tests/unit/test_language.py::test_original_display_is_identity
+PASSED tests/unit/test_language.py::test_combining_characters_many_to_one
+PASSED tests/unit/test_language.py::test_ligature_one_to_many
+PASSED tests/unit/test_language.py::test_greek_accents_and_final_sigma
+PASSED tests/unit/test_language.py::test_decomposed_greek_accent_maps_to_both_code_points
+PASSED tests/unit/test_language.py::test_polytonic_greek
+PASSED tests/unit/test_language.py::test_whitespace_collapsing_and_format_chars
+PASSED tests/unit/test_language.py::test_ai_inference_profile_is_non_destructive
+PASSED tests/unit/test_language.py::test_from_original_inverse_mapping
+PASSED tests/unit/test_language.py::test_highlight_on_normalized_text_returns_original_words[profile0]
+PASSED tests/unit/test_language.py::test_highlight_on_normalized_text_returns_original_words[profile1]
+PASSED tests/unit/test_language.py::test_highlight_on_normalized_text_returns_original_words[profile2]
+PASSED tests/unit/test_language.py::test_tokenize_offsets_and_kinds
+PASSED tests/unit/test_language.py::test_word_count_greek_uppercase_and_decomposed
+PASSED tests/unit/test_language.py::test_greek_question_mark_and_ano_teleia
+PASSED tests/unit/test_language.py::test_english_semicolon_does_not_split
+PASSED tests/unit/test_language.py::test_abbreviations_and_initials
+PASSED tests/unit/test_language.py::test_quotes_closers_and_offsets
+PASSED tests/unit/test_language.py::test_decimal_and_ellipsis
+PASSED tests/unit/test_language.py::test_uppercase_greek_sentences
+PASSED tests/unit/test_language.py::test_identify_greek_and_english
+PASSED tests/unit/test_language.py::test_polytonic_identified_as_greek
+PASSED tests/unit/test_language.py::test_greeklish_not_classified_as_greek_prose
+PASSED tests/unit/test_language.py::test_insufficient_text
+PASSED tests/unit/test_language.py::test_other_latin_language_is_undetermined
+PASSED tests/unit/test_language.py::test_mixed_language_profile
+PASSED tests/unit/test_language.py::test_language_confidence_is_independent_field
+132 passed, 1 warning in 41.94s

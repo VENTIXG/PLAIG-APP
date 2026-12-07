@@ -1,0 +1,83 @@
+# Privacy foundation
+
+AcademicGuard processes student work, which is personal data and may contain special-category
+data. Phase 1 implements privacy-protective **defaults**. These defaults do not by themselves make
+any deployment compliant with the GDPR, the EU AI Act or national law. **No compliance claim is
+made.** Each deploying institution must carry out its own assessment (see §6).
+
+## 1. Data inventory (Phase 1)
+
+| Data | Where | Purpose | Notes |
+|------|-------|---------|-------|
+| Staff accounts: email, display name, Argon2id hash | `users` | Authentication | No public sign-up |
+| Sessions: token hash, IP HMAC, user agent | `auth_sessions` | Authentication, revocation | Expire after 12 h maximum |
+| Login attempts: email HMAC, IP HMAC | `login_attempts` | Brute-force protection | No plaintext email or IP |
+| Students: random pseudonym, optional HMAC of an institutional ID | `students` | Linking submissions | **No student names or emails are stored** |
+| Original documents | Storage (`originals/…`) | Evidence, reprocessing, download | Read-only, opaque keys |
+| Extracted text, blocks, sentences, qualifying segments | `document_*`, `qualifying_*` | Display and future analysis | Deleted with the document |
+| Audit events | `audit_events` | Accountability | Content-free by construction |
+
+## 2. Defaults implemented
+
+* **No document text in logs.** Access logs exclude bodies; parser loggers are restricted; audit
+  details reject content keys. Verified by an automated test and by scanning the Compose logs (§5).
+* **No external transmission.** Documents are processed locally. There are no third-party APIs,
+  telemetry or CDNs (the web app has `NEXT_TELEMETRY_DISABLED=1` in Docker). The capability
+  `EXTERNAL_TRANSMISSION_DISABLED` is reported, and `AG_EXTERNAL_TRANSMISSION_ENABLED` defaults to
+  false. No Phase 1 code path transmits documents even if it is set; the flag exists so later phases
+  must opt in explicitly.
+* **Pseudonymous students.** Teachers manage students by pseudonym. Institutional identifiers can be
+  matched only via HMAC with the server secret.
+* **Data minimisation in auth.** IPs and emails used for rate limiting are stored as keyed hashes.
+* **Access control.** Text and originals are visible only within the institution and classroom
+  scope (SECURITY.md §2). Viewing extracted text and downloading originals are audited.
+* **Complete deletion.** Deleting a document removes the original file, every derived row
+  (text, blocks, sentences, assessments, segments, jobs, stages, runs) and the submission link. A
+  failed file deletion is retried from an outbox until it succeeds. Tested.
+* **Retention.** `retention_policies` per institution plus per-document `retention_until`. Applied
+  hourly by Celery beat or via `academicguard apply-retention`. Deletions by retention are audited
+  with `reason=retention_policy`. Tested. There is no default retention period
+  (`AG_DEFAULT_RETENTION_DAYS` unset): the institution must decide.
+* **Duplicate detection is scoped** to the uploader's own documents or the same assignment, so it
+  cannot reveal that someone else submitted identical text.
+
+## 3. What Phase 1 does not do
+
+* No AI-writing judgement, similarity score or integrity flag is produced (see FEATURE_PARITY.md).
+* No automated decision-making about students. Any future indication must be presented as decision
+  support for a teacher's review, not as a verdict.
+
+## 4. Gaps to address before production use
+
+| Gap | Notes |
+|-----|-------|
+| Data-subject requests (access, export, rectification) | No export endpoint yet. Deletion exists per document, not per student. A per-student erasure must find all of a student's submissions (the schema supports it). |
+| Backups | Deleted data persists in backups until they expire; backup retention must be aligned with policy. |
+| Audit log retention | Audit events are kept indefinitely. A policy is needed. |
+| Encryption at rest | Relies on disk/volume encryption of the host; not implemented in the application. |
+| Transparency information | Notices to students and staff about processing are the institution's responsibility. |
+| Staff account deletion | Deactivation is supported; hard deletion is not exposed (references are `SET NULL`). |
+
+## 5. Verification performed
+
+* `tests/integration/test_documents_api.py::test_document_text_not_written_to_logs`: captures all
+  log records during processing and asserts that the document text is absent.
+* Docker Compose end-to-end run (2026-12-07): uploaded a Greek/English PDF and pasted Greek text,
+  then searched all 196 container log lines for phrases from both documents: **0 matches**.
+* `test_document_deletion_removes_everything` and
+  `test_retention_policy_deletes_expired_documents_only`.
+
+## 6. Areas requiring legal review
+
+The following require review by a qualified legal or data-protection professional for each
+deployment. This list is not exhaustive and is not legal advice:
+
+1. Lawful basis for processing student submissions and for any future automated analysis (GDPR Art. 6, and Art. 9 if special-category data appears in essays).
+2. Whether a DPIA is required (likely, given systematic evaluation of students).
+3. Classification of a future AI-writing detector under the EU AI Act. AI systems used to evaluate learning outcomes or to detect prohibited behaviour during tests appear in the high-risk categories of Annex III (education). Obligations (risk management, data governance, human oversight, accuracy, logging, transparency) must be assessed **before** any detector is enabled.
+4. Restrictions on automated decision-making (GDPR Art. 22) and the human-review process.
+5. Controller/processor roles between the institution and any operator of the service, and the data-processing agreement.
+6. Retention periods for submissions, extracted text, audit logs and backups.
+7. International transfers if any hosting or later component is outside the EEA.
+8. Copyright and licensing of student works and of any future source repository used for similarity matching.
+9. Licences of third-party components in distributed builds (see ARCHITECTURE.md §10, e.g. psycopg LGPL-3.0).

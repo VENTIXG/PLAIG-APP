@@ -1,0 +1,122 @@
+"""Operator CLI (``academicguard --help``). Passwords are read interactively or from stdin,
+never from command-line arguments (which leak into shell history and process lists)."""
+
+from __future__ import annotations
+
+import getpass
+import sys
+import uuid
+
+import typer
+from sqlalchemy import select
+
+app = typer.Typer(help="AcademicGuard AI administration", no_args_is_help=True)
+
+
+def _read_password(from_stdin: bool) -> str:
+    if from_stdin:
+        return sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("Password: ")
+    second = getpass.getpass("Repeat password: ")
+    if first != second:
+        typer.echo("Passwords do not match", err=True)
+        raise typer.Exit(2)
+    return first
+
+
+@app.command("migrate")
+def migrate(revision: str = "head") -> None:
+    """Apply database migrations."""
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, revision)
+
+
+@app.command("create-institution")
+def create_institution(name: str = typer.Option(...), slug: str = typer.Option(...)) -> None:
+    from .db import session_scope
+    from .services import accounts
+
+    with session_scope() as db:
+        inst = accounts.create_institution(db, name, slug)
+        typer.echo(f"institution created: {inst.id} ({inst.slug})")
+
+
+@app.command("create-admin")
+def create_admin(
+    email: str = typer.Option(..., help="Login email"),
+    name: str = typer.Option("Administrator", help="Display name"),
+    institution: str | None = typer.Option(None, help="Institution slug: also make the user its institution admin"),
+    platform_admin: bool = typer.Option(True, help="Grant platform administration (manage institutions/accounts)"),
+    password_stdin: bool = typer.Option(False, "--password-stdin", help="Read the password from stdin"),
+) -> None:
+    """Create an administrator account. Public registration does not exist."""
+    from .db import session_scope
+    from .errors import AppError
+    from .models import Institution, RoleCode
+    from .services import accounts
+
+    password = _read_password(password_stdin)
+    try:
+        with session_scope() as db:
+            user = accounts.create_user(db, email, name, password, is_platform_admin=platform_admin)
+            if institution:
+                inst = db.execute(select(Institution).where(Institution.slug == institution)).scalar_one_or_none()
+                if inst is None:
+                    typer.echo(f"unknown institution slug: {institution}", err=True)
+                    raise typer.Exit(2)
+                accounts.add_membership(db, user, inst.id, RoleCode.INSTITUTION_ADMIN)
+            typer.echo(f"admin created: {user.id} <{user.email}>")
+    except AppError as exc:
+        typer.echo(f"error: {exc.code}: {exc.message} {exc.details or ''}", err=True)
+        raise typer.Exit(1) from None
+
+
+@app.command("recover-jobs")
+def recover_jobs() -> None:
+    """Re-queue jobs orphaned by stopped workers and re-dispatch queued jobs."""
+    from .db import session_scope
+    from .dispatch import dispatch_job
+    from .services.jobs import recover_stale_jobs
+
+    with session_scope() as db:
+        result = recover_stale_jobs(db)
+    for job_id in dict.fromkeys(result["requeued"] + result["redispatch"]):
+        dispatch_job(job_id)
+    typer.echo({k: len(v) for k, v in result.items()})
+
+
+@app.command("apply-retention")
+def apply_retention() -> None:
+    from .db import session_scope
+    from .services import documents
+
+    with session_scope() as db:
+        deleted = documents.apply_retention(db)
+    purged = documents.purge_storage()
+    typer.echo(f"deleted documents: {len(deleted)}; purged storage objects: {purged}")
+
+
+@app.command("purge-storage")
+def purge_storage() -> None:
+    from .services import documents
+
+    typer.echo(f"purged storage objects: {documents.purge_storage()}")
+
+
+@app.command("delete-document")
+def delete_document(document_id: uuid.UUID) -> None:
+    """Operator-initiated permanent deletion (e.g. a data-subject request)."""
+    from .db import session_scope
+    from .services import documents
+
+    with session_scope() as db:
+        keys = documents.delete_document(db, None, document_id, reason="operator_request")
+    documents.purge_storage(keys)
+    typer.echo(f"deleted document {document_id}")
+
+
+if __name__ == "__main__":
+    app()
