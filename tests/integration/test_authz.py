@@ -127,3 +127,13 @@ def test_deactivated_membership_loses_access(setup_a, make_client, world):
     assert r.status_code == 200, r.text
     t = make_client("teacher.a@example.test")
     assert t.get(f"/api/v1/documents/{setup_a['document']['id']}").status_code == 404
+
+
+def test_suspending_a_membership_signs_the_member_out(setup_a, make_client, world):
+    t = make_client("teacher.a@example.test")
+    assert t.get("/api/v1/me").status_code == 200
+    admin = make_client("admin.a@example.test")
+    r = admin.patch(f"/api/v1/institutions/{world.inst_a.id}/members/{world.teacher_a.id}",
+                    json={"status": "suspended"})
+    assert r.status_code == 200, r.text
+    assert t.get("/api/v1/me").status_code == 401

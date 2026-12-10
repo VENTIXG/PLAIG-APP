@@ -93,6 +93,8 @@ export function SimilarityTab({
   const original = revs[0];
   const compare = compareId ? byId.get(compareId) : undefined;
 
+  // excluded sources are not part of the filtered report; keep them visible so they can be included again
+  const hiddenExcluded = (filters?.excluded_source_ids ?? []).filter((id) => !report?.sources.some((s) => s.source_id === id));
   const apply = (patch: Partial<ExclusionFilters>, reason: string) => filters && revise.mutate({ filters: { ...filters, ...patch }, reason });
   const toggleIn = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
@@ -131,7 +133,7 @@ export function SimilarityTab({
             <h3 id="sim-figures" className="sr-only">
               {t.sim.title}
             </h3>
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
               {(
                 [
                   [t.sim.filtered, f.pct(report.filtered_similarity), t.sim.filteredNote],
@@ -195,7 +197,7 @@ export function SimilarityTab({
 
           <Panel title={t.sim.sourceList} description={t.sim.originalNote}>
             {report.sources.length === 0 ? (
-              <p className="text-sm text-ink-3">{t.sim.noSources}</p>
+              <p className="text-sm text-ink-3">{hiddenExcluded.length ? t.sim.allExcluded : t.sim.noSources}</p>
             ) : matchesLoading ? (
               <Loading />
             ) : (
@@ -291,6 +293,23 @@ export function SimilarityTab({
               </Table>
             )}
           </Panel>
+
+          {filters && hiddenExcluded.length > 0 && (
+            <Panel title={t.exclusions.sources} description={t.exclusions.intro}>
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {hiddenExcluded.map((id) => (
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-ink-3 [overflow-wrap:anywhere]">
+                      {meta.get(id)?.source_title || (meta.get(id)?.target_type === "document" ? t.sim.submission : t.sim.untitled)} · {t.sim.excludedLabel}
+                    </span>
+                    <Button size="sm" variant="ghost" disabled={revise.isPending} onClick={() => apply({ excluded_source_ids: toggleIn(filters.excluded_source_ids, id) }, "include_source")}>
+                      {t.sim.includeSource}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
 
           {filters && (
             <ExclusionsPanel

@@ -612,7 +612,8 @@ def search_sources(db: Session, p: Principal, query: str, *, repository_ids: lis
     if repository_ids and len(repos) != len(set(repository_ids)):
         raise NotFound("Repository not found")
     if not repos:
-        return {"items": [], "total": 0, "limit": limit, "offset": offset, "ranking": "ts_rank_cd"}
+        return {"items": [], "total": 0, "limit": limit, "offset": offset, "ranking": "ts_rank_cd",
+                "mode": mode}
     fn = "websearch_to_tsquery" if mode == "keyword" else "phraseto_tsquery"
     parts = []
     params: dict = {"repos": [r.id for r in repos], "q": q, "limit": limit, "offset": offset}

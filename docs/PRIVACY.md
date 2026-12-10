@@ -133,3 +133,24 @@ deployment. This list is not exhaustive and is not legal advice:
 * Copyright and licence status of every ingested source (SOURCE_PROVIDERS.md §6).
 * Patents: US 6,757,675 (winnowing applied to web comparison) and CA2810041C (glyph-aware highlighting)
   (RESEARCH.md §5).
+
+## 8. Phase 4 additions (reporting and interface)
+
+* **Teacher reviews** (`teacher_reviews`, `teacher_review_entries`) hold the reviewing teacher's own
+  notes. They are readable only by their author: the review endpoints always return the caller's own
+  review, so other teachers and administrators (institution and platform) never receive another
+  user's notes. Note text is never written to logs or audit details; the audit log records only
+  that an entry was added or deleted. Reviews and entries are deleted with the document (CASCADE).
+* **Preferences** (`user_preferences`) store theme, default analyses, default repositories and the
+  user's default retention for new uploads; they are deleted with the user.
+* **Exports** are generated on request and not stored on the server. Each export is audited with its
+  format and whether review notes were included. Exports contain only passages the requester may see;
+  notes are included only when the requester asks for their own. Files leave the system once
+  downloaded: institutions should cover exported reports in their own handling rules (legal review, §6).
+* **Low-range AI suppression** (`AG_AI_REPORT_SUPPRESS_BELOW_PERCENT`) reduces exposure of uncertain
+  AI-writing figures to teachers; it is an application policy and does not change the stored result.
+* **Interface**: no third-party scripts, fonts or analytics are loaded; the font is self-hosted. The
+  browser keeps only the theme in `localStorage`; the session cookie is HttpOnly and the CSRF cookie is
+  first-party. Membership suspension now signs the member out immediately.
+* The overview shows counts only; there are no student risk profiles, rankings or cross-document
+  scores anywhere in the interface or API.

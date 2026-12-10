@@ -51,6 +51,7 @@ export const el: Dict = {
     theme: "Θέμα",
   },
   nav: {
+    main: "Κύρια πλοήγηση",
     workspace: "Χώρος εργασίας",
     teaching: "Διδασκαλία",
     analysis: "Εργαλεία ανάλυσης",
@@ -387,6 +388,7 @@ export const el: Dict = {
     },
   },
   sim: {
+    allExcluded: "Όλες οι πηγές με αντιστοιχίες έχουν εξαιρεθεί. Εμφανίζονται παρακάτω και μπορούν να συμπεριληφθούν ξανά.",
     author: "Συγγραφέας",
     citationStatus: {
       cited_nearby: "Βρέθηκε αναφορά κοντά",

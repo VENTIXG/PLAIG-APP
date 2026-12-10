@@ -694,3 +694,11 @@ def test_citations_endpoint_and_integrity_flags(setup, tmp_path, fx):
     integ = [x for x in a["runs"] if x["engine"] == "integrity"][0]
     assert integ["result_summary"]["flag_count"] == len(insp.json()["flags"])
     assert "similarity" not in integ["result_summary"]
+
+
+def test_source_search_without_accessible_repositories_returns_empty_result(world, make_client):
+    # regression (found by the Phase 4 E2E suite): the empty result lacked ``mode`` and failed with 500
+    t = make_client("teacher.b@example.test")
+    r = t.get("/api/v1/search/sources", params={"q": "harbour", "mode": "keyword"})
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == [] and r.json()["mode"] == "keyword"

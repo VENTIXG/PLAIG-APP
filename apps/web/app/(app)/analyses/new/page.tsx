@@ -269,6 +269,8 @@ export default function NewAnalysisPage() {
                   ref={fileInput}
                   type="file"
                   className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
                   aria-label={t.wizard.upload}
                   accept=".pdf,.docx,.txt,.rtf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/rtf"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}

@@ -54,8 +54,9 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
                 type="button"
                 lang={l}
                 aria-pressed={lang === l}
+                aria-label={l === "en" ? "English" : "Ελληνικά"}
                 onClick={() => setLang(l)}
-                className={`rounded px-2 py-0.5 text-xs font-semibold ${lang === l ? "bg-sunk text-ink" : "text-ink-3"}`}
+                className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 text-xs font-semibold ${lang === l ? "bg-sunk text-ink" : "text-ink-3"}`}
               >
                 {l === "en" ? "EN" : "ΕΛ"}
               </button>

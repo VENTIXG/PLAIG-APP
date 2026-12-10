@@ -9,7 +9,7 @@ import { Button, Empty, ErrorNote, Field, Input, Loading, PageHeader, Select, St
 import { api } from "@/lib/api";
 import { useFormat, useT } from "@/lib/i18n";
 import { useClassrooms, useRepositories } from "@/lib/queries";
-import { useDefaultInstitution } from "@/lib/session";
+import { useDefaultInstitution, useSession } from "@/lib/session";
 import type { RepositoryCreate, RepositoryOut } from "@/lib/types";
 
 const TYPES: RepositoryCreate["repository_type"][] = ["teacher_reference", "institution_owned", "previous_submissions", "open_access_research", "public_domain", "licensed_web"];
@@ -92,8 +92,13 @@ function RepositoryForm({ open, onClose }: { open: boolean; onClose: () => void 
   const qc = useQueryClient();
   const toast = useToast();
   const institutionId = useDefaultInstitution();
+  const { perms } = useSession();
   const classrooms = useClassrooms(false);
-  const [form, setForm] = useState<RepositoryCreate>({ name: "", repository_type: "teacher_reference", scope: "institution", passage_visibility: "full" });
+  // only scopes the server accepts from this user: institution-wide needs an institution admin
+  const canInstitution = perms.isPlatformAdmin || (!!institutionId && perms.adminInstitutionIds.includes(institutionId));
+  const scopes = (canInstitution ? ["institution", "classroom", "owner"] : ["owner", "classroom"]) as RepositoryCreate["scope"][];
+  const blank = (): RepositoryCreate => ({ name: "", repository_type: "teacher_reference", scope: scopes[0], passage_visibility: "full" });
+  const [form, setForm] = useState<RepositoryCreate>(blank);
   const [touched, setTouched] = useState(false);
   const save = useMutation({
     mutationFn: () =>
@@ -104,7 +109,7 @@ function RepositoryForm({ open, onClose }: { open: boolean; onClose: () => void 
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["repositories"] });
       toast(t.app.saved);
-      setForm({ name: "", repository_type: "teacher_reference", scope: "institution", passage_visibility: "full" });
+      setForm(blank());
       setTouched(false);
       onClose();
     },
@@ -150,7 +155,7 @@ function RepositoryForm({ open, onClose }: { open: boolean; onClose: () => void 
         </Field>
         <Field label={t.repos.scope}>
           <Select value={form.scope} onChange={(e) => set({ scope: e.target.value as RepositoryCreate["scope"] })}>
-            {(["institution", "classroom", "owner"] as const).map((x) => (
+            {scopes.map((x) => (
               <option key={x} value={x}>
                 {t.repos.scopes[x]}
               </option>

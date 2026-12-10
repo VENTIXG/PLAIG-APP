@@ -1,0 +1,35 @@
+# Phase 4 — Playwright E2E against the real stack (executed 2026-12-10)
+# Next.js (next start) -> FastAPI (uvicorn) -> Celery worker, PostgreSQL academicguard_e2e, Redis db 5.
+# No request intercepted or mocked. Seed: tests/e2e/seed.py (synthetic data; TEST FIXTURE AI model, not a detector).
+$ E2E_AUDIT=1 E2E_ENV_FILE=<env file> scripts/e2e.sh
+seeded: 6 accounts, fixture model status=validated, files in apps/web/e2e/.data/files
+Running 27 tests using 1 worker
+  ✓   1 [desktop] › e2e/01-auth.spec.ts:4:1 › a wrong password is refused and no session is created (492ms)
+  ✓   2 [desktop] › e2e/01-auth.spec.ts:15:1 › teacher signs in, sees only permitted navigation, and signs out (964ms)
+  ✓   3 [desktop] › e2e/01-auth.spec.ts:29:1 › institution admin sees administration navigation (624ms)
+  ✓   4 [desktop] › e2e/01-auth.spec.ts:37:1 › a teacher opening an administration page gets no data (771ms)
+  ✓   5 [desktop] › e2e/01-auth.spec.ts:44:1 › a session ended on the server (member suspended) returns the user to sign-in (1.6s)
+  ✓   6 [desktop] › e2e/02-repository.spec.ts:4:1 › teacher creates a repository, adds a source and it is indexed by the worker (4.4s)
+  ✓   7 [desktop] › e2e/02-repository.spec.ts:24:1 › indexed sources are searchable (698ms)
+  ✓   8 [desktop] › e2e/03-similarity.spec.ts:15:1 › upload with similarity and integrity; the report shows real figures and the source (3.2s)
+  ✓   9 [desktop] › e2e/03-similarity.spec.ts:27:1 › highlights in the document open the side-by-side comparison (970ms)
+  ✓  10 [desktop] › e2e/03-similarity.spec.ts:42:1 › excluding the source recalculates on the server; history and reset work (1.2s)
+  ✓  11 [desktop] › e2e/03-similarity.spec.ts:66:1 › excluding a single match from the comparison dialog (1.1s)
+  ✓  12 [desktop] › e2e/03-similarity.spec.ts:76:1 › integrity tab reflects the real inspection (861ms)
+  ✓  13 [desktop] › e2e/03-similarity.spec.ts:82:1 › export JSON and PDF of the report (1.2s)
+  ✓  14 [desktop] › e2e/04-ai-writing.spec.ts:10:1 › low-range AI result is suppressed for the teacher (reporting threshold 50%) (3.0s)
+  ✓  15 [desktop] › e2e/04-ai-writing.spec.ts:20:1 › the institution admin sees the figures of the same result (675ms)
+  ✓  16 [desktop] › e2e/04-ai-writing.spec.ts:30:1 › model tab and model card show the registry entry used (870ms)
+  ✓  17 [desktop] › e2e/04-ai-writing.spec.ts:38:1 › Greek text: no validated model for the language — no percentage, never 0% (2.9s)
+  ✓  18 [desktop] › e2e/05-batch.spec.ts:5:1 › batch: duplicates flagged, partial failure reported, filters, retry and CSV export (3.5s)
+  ✓  19 [desktop] › e2e/06-classroom.spec.ts:4:1 › classroom, assignment and pseudonymous students (1.5s)
+  ✓  20 [desktop] › e2e/07-greek-theme.spec.ts:4:1 › Greek interface and dark mode persist across sessions; paste flow in Greek (3.5s)
+  ✓  21 [desktop] › e2e/08-access-delete.spec.ts:4:1 › another institution's teacher cannot open a document (404), the owner deletes it (4.0s)
+  ✓  22 [desktop] › e2e/z-audit.spec.ts:33:1 › audit: overview, wizard and large report (light, English) (35.0s)
+  ✓  23 [desktop] › e2e/z-audit.spec.ts:58:1 › audit: long Greek file name and long Greek text (4.1s)
+  ✓  24 [desktop] › e2e/z-audit.spec.ts:67:1 › audit: Greek interface in dark mode (2.7s)
+  ✓  25 [desktop] › e2e/z-audit.spec.ts:81:1 › audit: AI tab states and model card (2.0s)
+  ✓  26 [desktop] › e2e/z-audit.spec.ts:95:1 › audit: mobile report and navigation (1.5s)
+  ✓  27 [mobile] › e2e/mobile.spec.ts:4:1 › mobile: menu navigation and the history list are usable (843ms)
+  27 passed (1.4m)
+EXIT=0

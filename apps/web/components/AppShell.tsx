@@ -115,8 +115,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const groups = useNav();
   const { perms } = useSession();
   const path = usePathname();
+  const t = useT();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5 px-3 py-4">
+    <nav aria-label={t.nav.main} className="flex flex-col gap-5 px-3 py-4">
       {groups.map((g) => {
         const items = g.items.filter((i) => !i.show || i.show(perms));
         if (!items.length) return null;
@@ -166,9 +167,10 @@ function LangSwitch() {
           key={o.v}
           type="button"
           aria-pressed={lang === o.v}
+          aria-label={o.v === "en" ? "English" : "Ελληνικά"}
           lang={o.v}
           onClick={() => lang !== o.v && void setLang(o.v)}
-          className={cx("rounded px-2 py-0.5 text-xs font-semibold", lang === o.v ? "bg-sunk text-ink" : "text-ink-3 hover:text-ink")}
+          className={cx("inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 text-xs font-semibold", lang === o.v ? "bg-sunk text-ink" : "text-ink-3 hover:text-ink")}
         >
           {o.l}
         </button>
@@ -196,7 +198,7 @@ function ThemeSwitch() {
           title={o.l}
           aria-label={o.l}
           onClick={() => theme !== o.v && void setTheme(o.v)}
-          className={cx("rounded p-1", theme === o.v ? "bg-sunk text-ink" : "text-ink-3 hover:text-ink")}
+          className={cx("inline-flex size-6 items-center justify-center rounded", theme === o.v ? "bg-sunk text-ink" : "text-ink-3 hover:text-ink")}
         >
           <o.icon aria-hidden className="size-3.5" />
         </button>
@@ -217,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only z-50 rounded bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         {t.app.skip}
       </a>
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur-sm lg:pl-[17rem]">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur-sm lg:ml-[17rem] lg:px-6">
         <button
           type="button"
           className="rounded p-1.5 text-ink-2 hover:bg-sunk lg:hidden"
@@ -235,7 +237,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <p className="hidden min-w-0 truncate text-sm text-ink-3 lg:block">{inst?.institution_name}</p>
         <div className="ml-auto flex items-center gap-2">
           <LangSwitch />
-          <ThemeSwitch />
+          {/* on narrow screens the theme switch moves into the navigation drawer */}
+          <div className="hidden sm:block">
+            <ThemeSwitch />
+          </div>
           <div className="hidden h-6 w-px bg-line sm:block" />
           <span className="hidden max-w-[14rem] truncate text-sm text-ink-2 sm:block" title={fmt(t.nav.signedInAs, { name: me.user.display_name })}>
             {me.user.display_name}
@@ -263,6 +268,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="text-[0.9375rem] font-semibold text-ink">{t.app.name}</span>
         </Link>
         <Sidebar onNavigate={() => setOpen(false)} />
+        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-4 sm:hidden">
+          <span className="text-xs text-ink-3">{t.app.theme}</span>
+          <ThemeSwitch />
+        </div>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" aria-hidden onClick={() => setOpen(false)} />}
       <main id="main" tabIndex={-1} className="px-4 py-6 sm:px-6 lg:ml-[17rem] lg:px-10 lg:py-8">

@@ -52,6 +52,7 @@ export const en = {
     theme: "Theme",
   },
   nav: {
+    main: "Main navigation",
     workspace: "Workspace",
     teaching: "Teaching",
     analysis: "Analysis tools",
@@ -388,6 +389,7 @@ export const en = {
     },
   },
   sim: {
+    allExcluded: "All matching sources are excluded. They are listed below and can be included again.",
     author: "Author",
     citationStatus: {
       cited_nearby: "Citation found nearby",

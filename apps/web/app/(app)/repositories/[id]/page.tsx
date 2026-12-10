@@ -286,7 +286,7 @@ function AddSource({ repositoryId, onAdded }: { repositoryId: string; onAdded: (
             <Button size="sm" icon={<UploadCloud aria-hidden className="size-4" />} onClick={() => input.current?.click()}>
               {t.wizard.browse}
             </Button>
-            <input ref={input} type="file" className="sr-only" aria-label={t.repos.upload} accept=".pdf,.docx,.txt,.rtf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden aria-label={t.repos.upload} accept=".pdf,.docx,.txt,.rtf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             {file && (
               <p className="mt-1.5 truncate text-sm" title={file.name}>
                 {file.name} · <span className="tabular text-ink-3">{f.bytes(file.size)}</span>

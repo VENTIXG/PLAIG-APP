@@ -1,0 +1,18 @@
+# Phase 4 — lint, migration checks (executed 2026-12-10)
+$ .venv/bin/ruff check .
+All checks passed!
+
+$ .venv/bin/alembic check
+No new upgrade operations detected.
+
+$ alembic upgrade head; downgrade 0003; upgrade head (fresh database academicguard_mig)
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema: identity, teaching structure, documents, jobs, governance
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, similarity engine: repositories, sources, fingerprint index, runs, evidence, reports, integrity
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, ai writing detection results (Phase 3): per-analysis results and window predictions
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, reporting platform (Phase 4): private teacher reviews and user preferences
+INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, reporting platform (Phase 4): private teacher reviews and user preferences
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, reporting platform (Phase 4): private teacher reviews and user preferences
+0004 (head)
+
+$ impeccable detect --json apps/web/app apps/web/components
+[]

@@ -156,6 +156,30 @@ AI-generated training class; it is never an authorship verdict.
 | GET | `/system/health` | Public. `{status: ok|degraded, components: {database, broker, storage}}`; 503 when degraded. No versions or configuration are exposed. |
 | GET | `/system/capabilities` | Authenticated. A list of `{code, available, category, detail}`. |
 
+### Reporting platform (Phase 4, see REPORTING.md)
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/overview` | `?from=&to=&classroom_id=`. Counts of documents, jobs and analyses in the caller's scope, recent documents, engine availability. No scores, rankings or per-student figures. |
+| GET / PUT | `/me/preferences` | `theme` (`system`/`light`/`dark`), `default_analyses`, `default_repository_ids` (≤50, must be accessible), `default_retention_days` (1–3650 or null = keep). 422 `INVALID_PREFERENCES`. The interface language stays on `PATCH /me preferred_language`. |
+| GET | `/documents/{id}/review` | The caller's own private review of the latest version (status + entries). Never visible to anyone else, administrators included. |
+| PUT | `/documents/{id}/review` | `{status}`: `not_reviewed`, `in_review`, `reviewed`, `clarification_requested`, `dismissed`. 422 `INVALID_REVIEW_STATUS`. |
+| POST | `/documents/{id}/review/entries` | `{kind, body ≤5000, engine?, target_ref?, start_offset?, end_offset?}` (offsets: layer-B code points of the latest version). 422 `INVALID_REVIEW_ENTRY`, `REVIEW_ENTRY_LIMIT` (500 per review). |
+| DELETE | `/documents/{id}/review/entries/{entry_id}` | 204. 404 for another user's entry. |
+| GET | `/documents/{id}/export` | `?format=pdf|csv|json&include_review=false&language=en|el`. Stored results only; separate sections; passages follow passage permissions; `language` changes PDF labels only. Audited (format, notes flag). |
+| POST | `/exports/documents` | `{document_ids (1–200), format: csv|json}`. One summary row per document; any inaccessible id → 404 for the whole request. |
+| GET | `/admin/audit-events` | Institution or platform admins. `?institution_id=&action=&limit≤500&offset=`. Audit details never contain document text. |
+| GET | `/models`, `/models/{id}` | Registered AI-writing models; the single-model view includes the stored evaluation report (never recomputed). |
+| PATCH | `/admin/models/{id}` | Platform admins. `{status: withdrawn|deprecated}`; a model cannot be (re)validated here, only with the CLI and evidence. 422 `INVALID_MODEL_STATUS`. |
+| GET | `/institutions/{id}/retention` | Institution admins: installation default, institution policies, external-transmission setting. |
+
+AI-writing responses gained `suppressed` (Phase 4): when `AG_AI_REPORT_SUPPRESS_BELOW_PERCENT` is set,
+an `available` result with a flagged share above 0 and below the threshold is returned to non-admin
+viewers with `suppressed: true`, a summary of `{document_indication: "below_reporting_threshold"}`
+and no window probabilities or labels. Institution admins receive the full result.
+
+Behaviour change (Phase 4): suspending a membership (`PATCH /institutions/{id}/members/{user_id}
+{status: suspended}`) now also revokes the member's sessions.
+
 ## 3. Capability codes
 
 `PDF_SUPPORTED`, `DOCX_SUPPORTED`, `TXT_SUPPORTED`, `RTF_SUPPORTED`, `PASTED_TEXT_SUPPORTED`,
@@ -190,6 +214,11 @@ Window `excluded_reason`: `language_not_validated`, `unsupported_language`, `win
 Job error codes: `AI_RESULT_MISSING`, `DOCUMENT_TEXT_MISSING`, `AI_WINDOW_OFFSETS_INVALID`.
 Registry (CLI `register-ai-model`): `MODEL_ARTIFACT_MISSING`, `EVALUATION_ARTIFACT_MISMATCH`,
 `EVALUATION_CRITERIA_MISMATCH`.
+
+### Phase 4 codes
+
+`INVALID_PREFERENCES`, `INVALID_REVIEW_STATUS`, `INVALID_REVIEW_ENTRY`, `REVIEW_ENTRY_LIMIT`,
+`INVALID_MODEL_STATUS`.
 
 ## 4. Data contracts for later phases
 

@@ -14,7 +14,7 @@ something outside the repository (a model, a licence, network access, legal revi
 follow the five-phase plan (1 foundation · 2 similarity · 3 AI-writing · 4 reports and UI · 5
 hardening and deployment).
 
-| Capability | Status after Phase 3 | What exists now | API status when unavailable | Planned |
+| Capability | Status after Phase 4 | What exists now | API status when unavailable | Planned |
 |------------|----------------------|-----------------|-----------------------------|---------|
 | AI-generated text detection | **Unavailable — no validated model** (Phase 3) | Complete engine (windows, calibrated linear model runtime, six result statuses, job, API, storage, UI panel), reproducible data/training/evaluation pipeline and a registry gate. The English model trained in Phase 3 failed one pre-registered criterion (OOD human FPR 7.26 % > 5 %); Greek has insufficient public data (AI_DETECTION_EVALUATION.md) | `AI_MODEL_UNAVAILABLE`; per document `model_unavailable` / `insufficient_data` | new model version with new data |
 | AI-paraphrased text detection | **Unavailable** | Measured only as an evaluation category (24.7 % of model-paraphrased AI windows flagged by the non-validated English model); no dedicated model | `AI_MODEL_UNAVAILABLE` | later |
@@ -34,8 +34,14 @@ hardening and deployment).
 | Greek and English language support | **Implemented** | As Phase 1, plus accent-folded similarity tokens and Greek/English text-search configurations | – | – |
 | PDF / DOCX / TXT / RTF / paste ingestion | **Implemented** | Also used for source files | – | – |
 | OCR of scanned pages | **Implemented (optional)** | Tesseract adapter | `OCR_UNAVAILABLE` / `OCR_DISABLED` | – |
-| Professional teacher dashboards / interactive reports | **Not implemented** | Report data (offsets, passages, clusters, revisions) available via the API | – | 4 |
-| Institutions, classrooms, assignments, pseudonymous students | **Implemented** (API) | – | – | 4 (UI) |
+| Teacher dashboard (overview) | **Implemented** (Phase 4) | Counts of stored records in the caller's scope with date/classroom filters, recent documents, capability indicators; no scores, rankings or risk figures (FRONTEND.md) | – | – |
+| Interactive report with document viewer | **Implemented** (Phase 4) | Viewer on stored layer-B text with exact highlights, search, page/paragraph navigation; tabs for AI writing, similarity, translated, integrity, coverage, model, review; side-by-side comparison; server-side exclusion revisions with history/restore/reset (REPORTING.md). No pixel-accurate PDF rendering | – | 5 (PDF rendering) |
+| New-analysis wizard and batch upload | **Implemented** (Phase 4) | Five steps; unavailable analyses disabled with the server's reason; batch with duplicate detection, cancel/retry, filters, CSV export, partial failures | – | – |
+| Teacher review notes | **Implemented** (Phase 4) | Private per-teacher review status and notes linked to passages; no automatic discipline | – | – |
+| Report export (PDF with Greek fonts, CSV, JSON, bulk) | **Implemented** (Phase 4) | Server-generated from stored results; passages follow permissions | – | – |
+| English / Greek interface | **Implemented** (Phase 4) | Full parity enforced by tests; language never changes results | – | – |
+| Accessibility | **Practices implemented, not certified** | WCAG 2.2 AA practices (ACCESSIBILITY.md); no formal audit | – | 5 |
+| Institutions, classrooms, assignments, pseudonymous students | **Implemented** (API and UI) | Classroom, assignment, student, repository and administration pages (Phase 4) | – | – |
 | Local deployment | **Implemented** | CPU-only; Docker Compose | – | – |
 | Cloud deployment | **Foundation** | Stateless API/worker; storage abstraction | – | 5 |
 | SSO / LMS integration | **Not implemented** | – | – | 5 |
@@ -57,5 +63,8 @@ settings or databases; similarity percentages are not comparable with other prod
 * Scanned pages without OCR produce `PARTIAL` / `NO_EXTRACTABLE_TEXT` with a page-level
   `OCR_UNAVAILABLE` warning; a fully scanned document reports 0 words
   (`test_scanned_pdf_without_ocr_is_not_reported_as_analysed`).
+* The interface never shows a percentage for an unavailable AI result or for translated similarity
+  (E2E `04-ai-writing.spec.ts`, unit `aiHeadline.test.ts`); exclusion changes are recalculated on the
+  server and recorded as revisions (E2E `03-similarity.spec.ts`).
 * Job progress comes only from completed stages; a queued job shows 0 of 5
   (`test_queued_job_reports_real_state`).

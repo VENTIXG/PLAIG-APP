@@ -5,7 +5,7 @@
 | 1 | Architecture, backend, core infrastructure, minimal frontend | **Complete** (2026-12-07). See docs/PHASE_1_HANDOFF.md |
 | 2 | Advanced plagiarism and document similarity engine | **Complete** (2026-12-10). See docs/PHASE_2_HANDOFF.md |
 | 3 | AI-writing detection: datasets, models, evaluation | **Complete as an engine; no model validated** (2026-12-10). See docs/PHASE_3_HANDOFF.md |
-| 4 | Teacher dashboards and interactive reports (proposed) | Not started. A Phase 4 prompt was received before Phase 1 existed; it was set aside because its backend prerequisites did not exist |
+| 4 | Premium frontend and academic reporting platform | **Complete** (2026-12-10). See docs/PHASE_4_HANDOFF.md. AI writing still shows "no validated model" |
 | 5 | Hardening and deployment (proposed) | Not started |
 
 ## Phase 1 checklist
@@ -77,12 +77,38 @@
 - [ ] Internet search: **not implemented**
 - [ ] CORE, Europe PMC, arXiv, DOAJ: **blocked**
 
+## Phase 4 checklist
+
+- [x] Migration `0004` (teacher reviews, preferences); `alembic check` clean; downgrade/upgrade round trip
+- [x] Backend: overview counts, private reviews, preferences, PDF/CSV/JSON exports (Greek fonts), bulk
+      exports, administration views, low-range AI suppression; API.md, DATABASE.md, PRIVACY.md updated
+- [x] Web application (Next.js 16, typed client from OpenAPI): route protection, error boundaries,
+      accessible dialogs, toasts only for real actions, loading/empty/error states, permission-based navigation
+- [x] Overview, five-step wizard, batch analysis, history, report tabs, document viewer
+- [x] Similarity report: server-side exclusions with revision history, restore and reset; translated
+      similarity shown as unavailable
+- [x] AI report never shows a figure for an unavailable result; model cards from stored evidence only
+- [x] Integrity, classrooms, repositories, comparison, private teacher review (no automatic consequences)
+- [x] English/Greek interface with key parity; settings; accessibility practices (no conformance claim)
+- [x] Defects found by E2E and fixed: session revocation on membership suspension; search 500 with no
+      repository; batch file selection; repository scope options; tab hash navigation; excluded sources
+      hidden after exclusion
+- [x] Tests (executed 2026-12-10): 341 Python, 40 web unit, 27 Playwright E2E against the real stack
+- [x] UI audit screenshots (docs/ui-audit, UI_AUDIT.md)
+- [x] Documentation: FRONTEND, DESIGN_SYSTEM, TEACHER_WORKFLOW, REPORTING, ACCESSIBILITY, UI_AUDIT,
+      PHASE_4_HANDOFF; DESIGN.md; FEATURE_PARITY updated
+- [ ] Validated AI-writing model: **none** (Phase 3 result unchanged)
+- [ ] Automated accessibility scan (axe) and specialist audit: **not done**
+
 ## Open items carried forward
 
 - Verify the research references with normal internet access (RESEARCH.md §1). The Turnitin guides still
   returned 403 in Phase 2 (RESEARCH.md §5).
-- Legal review of US 6,757,675 and CA2810041C before Phase 4 report highlighting (RESEARCH.md §5).
+- Legal review of US 6,757,675 and CA2810041C (RESEARCH.md §5): still outstanding. Phase 4 report highlighting
+  is an independent design and needs this review before any release.
 - Audit event for reading source text; per-user rate limits on similarity runs and search (SECURITY.md §6.4).
 - Build the backend image with `INSTALL_OCR=true` on an unrestricted machine.
 - Sandbox namespace isolation; per-user API rate limits; dependency audit in CI; CI pipeline itself.
 - Choose a project license.
+- Server-side "analyse after processing" so analyses do not depend on an open browser page (Phase 4 handoff §5).
+- PDF page rendering with highlight overlay; tagged PDF exports; automated accessibility checks in CI.

@@ -97,6 +97,16 @@ Migration `0003` adds both tables; no existing table changes (`analysis_jobs.job
 `AI_WRITING_ANALYSIS`, a free string). `model_registry_entries` (Phase 1) holds the models
 (task `ai_writing_detection`).
 
+### Reporting platform (Phase 4, see REPORTING.md and TEACHER_WORKFLOW.md)
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `teacher_reviews` | document_version_id (CASCADE), institution_id (CASCADE), reviewer_user_id (CASCADE), status | One private review per version and reviewer (`uq_review_version_reviewer`). CHECK on the five statuses. Readable only by the reviewer. |
+| `teacher_review_entries` | review_id (CASCADE), kind, body (1–5000 chars, CHECK), engine, target_ref, start_offset, end_offset | Offsets are layer-B offsets of the review's version; CHECKs: paired and `end > start ≥ 0`. Body text is never written to logs or audit details. |
+| `user_preferences` | user_id (PK, CASCADE), theme, default_analyses, default_repository_ids (JSONB), default_retention_days | CHECKs on theme and on retention 1–3650 (NULL = keep until deleted). |
+
+Migration `0004` adds the three tables and changes no existing table. Deleting a document deletes its
+versions and, through `ON DELETE CASCADE`, its reviews and review entries.
+
 ### Governance
 | Table | Key columns | Notes |
 |-------|-------------|-------|

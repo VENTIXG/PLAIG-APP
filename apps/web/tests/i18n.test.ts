@@ -35,6 +35,9 @@ describe("interface dictionaries", () => {
   it("never describes a result as proof or a verdict", () => {
     const banned = /\b(plagiari[sz]ed|cheat(ed|ing)?|guilty|proves?|proof)\b/i;
     for (const [k, v] of E) expect(banned.test(v), `${k}: ${v}`).toBe(false);
+    // Greek: guilt, fraud/deception, "plagiarist/plagiarism" as a label for a person or result
+    const bannedEl = /(ένοχ|απάτ|εξαπατ|λογοκλοπ)/i;
+    for (const [k, v] of G) expect(bannedEl.test(v), `${k}: ${v}`).toBe(false);
   });
 
   it("fmt inserts values as plain text and keeps unknown placeholders", () => {

@@ -135,6 +135,9 @@ def set_membership_status(db: Session, actor: Principal, institution_id: uuid.UU
     if m is None:
         raise NotFound("Membership not found")
     m.status = status
+    if status == MembershipStatus.SUSPENDED:
+        # a suspended member is signed out at once (the session would otherwise outlive the suspension)
+        revoke_all_sessions(db, user_id)
     audit.record(db, "membership.status", actor_id=actor.id, institution_id=institution_id, target_type="user",
                  target_id=user_id, details={"status": status})
     return m

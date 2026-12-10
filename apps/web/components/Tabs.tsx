@@ -2,6 +2,8 @@
 
 import { useRef } from "react";
 import { cx } from "./ui";
+import { useT } from "@/lib/i18n";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 export interface TabDef {
   id: string;
@@ -58,10 +60,22 @@ export function Tabs({ tabs, active, onChange, label }: { tabs: TabDef[]; active
 }
 
 export function TabPanel({ id, active, children }: { id: string; active: string; children: React.ReactNode }) {
+  const t = useT();
   if (id !== active) return null;
   return (
     <div role="tabpanel" id={`tab-panel-${id}`} aria-labelledby={`tab-${id}`} tabIndex={0} className="pt-5 focus-visible:outline-offset-4">
-      {children}
+      {/* a rendering error in one tab leaves the other tabs and the document viewer working */}
+      <ErrorBoundary
+        key={id}
+        fallback={
+          <div role="alert" className="rounded-[var(--radius-panel)] border border-line bg-surface p-5">
+            <p className="font-medium">{t.app.errorTitle}</p>
+            <p className="mt-1 text-sm text-ink-3">{t.app.errorBody}</p>
+          </div>
+        }
+      >
+        {children}
+      </ErrorBoundary>
     </div>
   );
 }

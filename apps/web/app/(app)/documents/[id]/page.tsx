@@ -45,8 +45,14 @@ export default function DocumentReportPage() {
 
   const [tab, setTab] = useState<TabId>("overview");
   useEffect(() => {
-    const h = window.location.hash.slice(1) as TabId;
-    if (TAB_IDS.includes(h)) setTab(h);
+    // the tab follows the URL fragment, including links such as #similarity followed from this page
+    const sync = () => {
+      const h = window.location.hash.slice(1) as TabId;
+      if (TAB_IDS.includes(h)) setTab(h);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, []);
   const changeTab = (x: string) => {
     setTab(x as TabId);

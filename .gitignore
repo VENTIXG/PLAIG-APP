@@ -39,3 +39,8 @@ ml/datasets/**
 
 # local Redis snapshots (e.g. redis-server started from the repository root)
 *.rdb
+
+# Playwright E2E (seeded data, reports)
+apps/web/e2e/.data/
+apps/web/test-results/
+apps/web/playwright-report/

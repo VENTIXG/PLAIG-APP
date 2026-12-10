@@ -56,10 +56,12 @@ export default function BatchPage() {
   chosenRef.current = chosen;
   const patch = useCallback((key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x))), []);
 
-  function add(files: FileList | File[]) {
+  function add(fileList: FileList | File[]) {
+    // copy now: a FileList is live and is emptied when the input is reset after this call
+    const files = Array.from(fileList);
     setItems((xs) => {
       const out = [...xs];
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const sig = `${file.name}|${file.size}`;
         const dup = out.some((x) => `${x.file.name}|${x.file.size}` === sig);
         out.push({ key: `${sig}|${crypto.randomUUID()}`, file, state: "waiting", sent: 0, localDuplicate: dup });
@@ -246,6 +248,8 @@ export default function BatchPage() {
                 type="file"
                 multiple
                 className="sr-only"
+                tabIndex={-1}
+                aria-hidden
                 aria-label={t.batch.addFiles}
                 accept=".pdf,.docx,.txt,.rtf"
                 onChange={(e) => {
