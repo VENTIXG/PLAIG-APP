@@ -101,12 +101,22 @@ export function uploadDocument<T>(
   fields: Record<string, string>,
   onProgress: (sent: number, total: number) => void,
 ): Promise<T> {
+  return uploadFile<T>("/documents/upload", file, fields, onProgress);
+}
+
+/** Multipart upload with real byte progress (XMLHttpRequest upload events). */
+export function uploadFile<T>(
+  path: string,
+  file: File,
+  fields: Record<string, string>,
+  onProgress: (sent: number, total: number) => void,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) if (v) form.append(k, v);
     form.append("file", file, file.name);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${API_BASE}/documents/upload`);
+    xhr.open("POST", `${API_BASE}${path}`);
     xhr.withCredentials = true;
     xhr.setRequestHeader("Accept", "application/json");
     const csrf = readCookie(CSRF_COOKIE, document.cookie);
@@ -127,4 +137,61 @@ export function uploadDocument<T>(
     };
     xhr.send(form);
   });
+}
+
+/**
+ * Authenticated download of a server-generated file (report exports, originals). The browser
+ * receives a Blob from our own origin and saves it; nothing is opened in a new window, so no
+ * document content can execute in the application's origin.
+ */
+export async function downloadFile(path: string, fallbackName: string, init: RequestInit = {}): Promise<void> {
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  const method = (init.method ?? "GET").toUpperCase();
+  if (!SAFE_METHODS.has(method)) {
+    const csrf = readCookie(CSRF_COOKIE, document.cookie);
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+  }
+  const res = await fetch(`${API_BASE}${path}`, { ...init, method, headers, credentials: "same-origin" });
+  if (!res.ok) throw await toApiError(res);
+  const blob = await res.blob();
+  const name = filenameFrom(res.headers.get("content-disposition")) ?? fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function filenameFrom(disposition: string | null): string | null {
+  if (!disposition) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (star) {
+    try {
+      return sanitizeFilename(decodeURIComponent(star[1]));
+    } catch {
+      /* fall through */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition);
+  return plain ? sanitizeFilename(plain[1]) : null;
+}
+
+export function sanitizeFilename(name: string): string {
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").slice(0, 120);
+  return cleaned || "download";
+}
+
+/** Only http(s) URLs are ever rendered as links to sources; everything else is shown as text. */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }

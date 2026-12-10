@@ -130,10 +130,16 @@ def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | Non
     storage = get_storage()
     key = storage.put_file(staged)
     try:
+        retention_until = None
+        if purpose == DocumentPurpose.SUBMISSION:
+            from .preferences import retention_days_for
+            days = retention_days_for(db, p.id)
+            if days:
+                retention_until = utcnow() + timedelta(days=days)
         doc = Document(institution_id=institution_id, owner_user_id=p.id,
                        classroom_id=classroom.id if classroom else None,
                        title=(title or "").strip()[:300] or safe_name, source_type=source_type, purpose=purpose,
-                       duplicate_of_document_id=duplicate.id if duplicate else None)
+                       duplicate_of_document_id=duplicate.id if duplicate else None, retention_until=retention_until)
         db.add(doc)
         db.flush()
         version = DocumentVersion(document_id=doc.id, version_number=1, storage_key=key, original_filename=safe_name,

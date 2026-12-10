@@ -1,14 +1,232 @@
 @import "tailwindcss";
+@import "@fontsource-variable/commissioner/wght.css";
 
-@theme {
-  --font-sans: "Inter", "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
-}
+/* Design tokens: docs/DESIGN_SYSTEM.md. Every colour in the UI comes from these variables, so
+   light and dark themes switch by changing [data-theme] on <html>. */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
   color-scheme: light;
+  --canvas: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-sunk: #eceef2;
+  --ink: #17202b;
+  --ink-2: #3c4654;
+  --ink-3: #5f6977;
+  --line: #dde1e7;
+  --line-strong: #c3c9d2;
+  --accent: #2c45a8;
+  --accent-hover: #233a92;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8ecfa;
+  --accent-text: #2a40a0;
+  --ok: #1f6b45;
+  --ok-soft: #e3f2e9;
+  --warn: #8a5a00;
+  --warn-soft: #fbf0d9;
+  --danger: #a3262d;
+  --danger-soft: #fbe6e7;
+  --info: #285c8f;
+  --info-soft: #e5eef8;
+  --focus: #2c45a8;
+  --selection: #c9d3f7;
+  /* passage highlights: one tint per source rank, plus AI and integrity marks */
+  --hl-1: #fde68a;
+  --hl-2: #bfdbfe;
+  --hl-3: #fbcfe8;
+  --hl-4: #bbf7d0;
+  --hl-5: #fed7aa;
+  --hl-6: #ddd6fe;
+  --hl-7: #a5f3fc;
+  --hl-8: #e5e7eb;
+  --hl-ai: #e9defb;
+  --hl-ai-line: #6d3fc0;
+  --hl-integrity: #b45309;
+  --hl-search: #fff3a3;
+  --hl-active: #17202b;
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-2: 0 8px 24px -6px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.08);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0f1318;
+  --surface: #161b22;
+  --surface-2: #1b212a;
+  --surface-sunk: #0b0e12;
+  --ink: #e6e9ee;
+  --ink-2: #c3c9d3;
+  --ink-3: #98a1ae;
+  --line: #2a323d;
+  --line-strong: #3a4452;
+  --accent: #8ea4ff;
+  --accent-hover: #a9b9ff;
+  --accent-ink: #0d1430;
+  --accent-soft: #1e2747;
+  --accent-text: #a9b9ff;
+  --ok: #6fd39e;
+  --ok-soft: #14301f;
+  --warn: #f0c062;
+  --warn-soft: #33270c;
+  --danger: #ff9095;
+  --danger-soft: #3a1518;
+  --info: #8cc0f2;
+  --info-soft: #132739;
+  --focus: #8ea4ff;
+  --selection: #34427a;
+  --hl-1: #5c4a0c;
+  --hl-2: #183c66;
+  --hl-3: #5a1d42;
+  --hl-4: #164a2c;
+  --hl-5: #5c3410;
+  --hl-6: #3b2e6e;
+  --hl-7: #0d4a55;
+  --hl-8: #3a3f47;
+  --hl-ai: #352653;
+  --hl-ai-line: #c4a6ff;
+  --hl-integrity: #f0b45e;
+  --hl-search: #6b5d00;
+  --hl-active: #e6e9ee;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 10px 30px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-sans: "Commissioner Variable", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-sunk: var(--surface-sunk);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --shadow-raised: var(--shadow-1);
+  --shadow-overlay: var(--shadow-2);
+  --radius-ctl: 6px;
+  --radius-panel: 10px;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-feature-settings: "kern", "liga";
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+a {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+* {
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent);
+  accent-color: var(--accent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  letter-spacing: -0.012em;
+}
+
+/* Document viewer marks */
+mark.hl {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0.05em 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+mark.hl[data-active="true"] {
+  outline: 2px solid var(--hl-active);
+  outline-offset: 1px;
+}
+mark.hl-ai {
+  background: var(--hl-ai);
+  text-decoration: underline dotted var(--hl-ai-line) 2px;
+  text-underline-offset: 0.22em;
+}
+mark.hl-integrity {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--hl-integrity);
+}
+mark.hl-search {
+  background: var(--hl-search);
+}
+mark.hl-excluded {
+  background: transparent;
+  text-decoration: line-through 1px var(--ink-3);
+}
+
+dialog::backdrop {
+  background: rgb(10 14 20 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

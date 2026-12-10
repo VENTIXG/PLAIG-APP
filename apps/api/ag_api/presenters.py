@@ -65,6 +65,7 @@ def document_out(db: Session, doc: Document) -> schemas.DocumentOut:
     return schemas.DocumentOut(
         id=doc.id, institution_id=doc.institution_id, classroom_id=doc.classroom_id, owner_user_id=doc.owner_user_id,
         title=doc.title, source_type=doc.source_type, duplicate_of_document_id=doc.duplicate_of_document_id,
-        created_at=doc.created_at, version=version_out(v), job=job_out(job) if job else None,
+        created_at=doc.created_at, retention_until=doc.retention_until, version=version_out(v),
+        job=job_out(job) if job else None,
         submission=schemas.SubmissionOut.model_validate(sub) if sub else None,
     )

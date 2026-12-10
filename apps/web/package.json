@@ -11,14 +11,20 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:api": "cd ../.. && AG_SECRET_KEY=openapi-dump .venv/bin/python -c \"import json,sys; from ag_api.main import create_app; json.dump(create_app().openapi(), sys.stdout)\" > apps/web/.openapi.json && cd apps/web && node scripts/gen-api-types.mjs .openapi.json && rm .openapi.json",
+    "e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@fontsource-variable/commissioner": "5.3.1",
+    "@tanstack/react-query": "5.108.7",
+    "lucide-react": "1.89.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",

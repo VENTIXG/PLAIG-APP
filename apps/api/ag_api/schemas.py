@@ -273,6 +273,7 @@ class DocumentOut(BaseModel):
     source_type: str
     duplicate_of_document_id: uuid.UUID | None
     created_at: datetime
+    retention_until: datetime | None = None
     version: VersionOut
     job: JobOut | None
     submission: SubmissionOut | None = None
@@ -636,7 +637,9 @@ class AiWindowOut(ORM):
     language: str
     probability: float | None = Field(description="Calibrated probability of the model's AI-generated training "
                                                    "class; null for excluded windows")
-    label: Literal["ai_consistent", "inconclusive", "not_flagged", "excluded"]
+    label: Literal["ai_consistent", "inconclusive", "not_flagged", "excluded", "not_reported"] = Field(
+        description="'not_reported' replaces every analysed window's label when the low-range reporting policy "
+                    "hides the result from the viewer")
     excluded_reason: str | None
     text: str | None = None  # the window's layer-B text, only when include_text=true
 
@@ -661,7 +664,145 @@ class AiWritingResultOut(BaseModel):
     created_at: datetime
     completed_at: datetime | None
     windows: list[AiWindowOut] | None = None
+    suppressed: bool = Field(default=False, description="True when the low-range reporting policy hides this "
+                                                         "result's figures and passages from the viewer")
 
 
 class AiWritingResultList(BaseModel):
     items: list[AiWritingResultOut]
+
+
+# --------------------------------------------------------------------------- Phase 4: reporting platform
+
+
+class PreferencesOut(BaseModel):
+    theme: Literal["system", "light", "dark"]
+    default_analyses: list[Literal["similarity", "ai_writing", "integrity"]]
+    default_repository_ids: list[uuid.UUID]
+    default_retention_days: int | None
+    updated_at: datetime | None
+
+
+class PreferencesUpdate(BaseModel):
+    theme: Literal["system", "light", "dark"] | None = None
+    default_analyses: list[Literal["similarity", "ai_writing", "integrity"]] | None = None
+    default_repository_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
+    default_retention_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class ReviewEntryOut(BaseModel):
+    id: uuid.UUID
+    kind: Literal["note", "clarification_request", "student_explanation", "correction", "context"]
+    body: str
+    engine: Literal["similarity", "ai_writing", "integrity"] | None
+    target_ref: str | None
+    start_offset: int | None
+    end_offset: int | None
+    created_at: datetime
+
+
+class ReviewOut(BaseModel):
+    document_version_id: uuid.UUID
+    status: Literal["not_reviewed", "in_review", "reviewed", "clarification_requested", "dismissed"]
+    updated_at: datetime | None
+    entries: list[ReviewEntryOut]
+    private: bool = Field(description="Always true: a review is visible only to its author")
+
+
+class ReviewStatusUpdate(BaseModel):
+    status: Literal["not_reviewed", "in_review", "reviewed", "clarification_requested", "dismissed"]
+
+
+class ReviewEntryCreate(BaseModel):
+    kind: Literal["note", "clarification_request", "student_explanation", "correction", "context"]
+    body: str = Field(min_length=1, max_length=5000)
+    engine: Literal["similarity", "ai_writing", "integrity"] | None = None
+    target_ref: str | None = Field(default=None, max_length=64)
+    start_offset: int | None = Field(default=None, ge=0)
+    end_offset: int | None = Field(default=None, ge=1)
+
+
+class OverviewDocument(BaseModel):
+    id: uuid.UUID
+    title: str
+    created_at: datetime
+    processing_status: str | None
+    word_count: int | None
+    language: str | None
+
+
+class OverviewCapability(BaseModel):
+    code: str
+    available: bool
+    category: str
+
+
+class OverviewOut(BaseModel):
+    filters: dict[str, str | None]
+    documents: dict[str, int]
+    jobs: dict[str, int]
+    analyses: dict[str, int]
+    repositories: dict[str, int]
+    recent_documents: list[OverviewDocument]
+    capabilities: list[OverviewCapability]
+
+
+class AuditEventOut(BaseModel):
+    id: int
+    occurred_at: datetime
+    actor_user_id: uuid.UUID | None
+    institution_id: uuid.UUID | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    outcome: str
+    request_id: str | None
+    details: dict[str, Any]
+
+
+class AuditEventList(BaseModel):
+    items: list[AuditEventOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class ModelOut(BaseModel):
+    id: uuid.UUID
+    task: str
+    name: str
+    version: str
+    languages: list[str]
+    status: str
+    artifact_sha256: str | None
+    notes: str | None
+    created_at: datetime
+    validated_at: datetime | None
+    has_evaluation: bool
+    evaluation: dict[str, Any] | None = None
+
+
+class ModelStatusUpdate(BaseModel):
+    status: Literal["withdrawn", "deprecated"]
+
+
+class RetentionPolicyOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    applies_to: str
+    retain_days: int
+    action: str
+    is_active: bool
+    created_at: datetime
+
+
+class RetentionOut(BaseModel):
+    institution_id: uuid.UUID
+    installation_default_retention_days: int | None
+    external_transmission_enabled: bool
+    policies: list[RetentionPolicyOut]
+
+
+class BulkExportRequest(BaseModel):
+    document_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    format: Literal["csv", "json"] = "csv"

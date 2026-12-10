@@ -25,6 +25,7 @@ dependencies = [
   "lxml>=5.3",
   "pillow>=11.0",
   "typer>=0.15",
+  "reportlab>=4.2",
 ]
 
 [dependency-groups]
@@ -32,7 +33,6 @@ dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",
   "httpx>=0.28",
-  "reportlab>=4.2",
   "ruff>=0.8",
   "mypy>=1.13",
 ]

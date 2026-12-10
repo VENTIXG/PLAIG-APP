@@ -1,73 +1,127 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ErrorNote } from "@/components/Shell";
+import { useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Logo } from "@/components/AppShell";
+import { Button, Field, Input, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { errorMessage } from "@/lib/format";
+import { I18nProvider, type Lang, useFormat, useT } from "@/lib/i18n";
+import { LANG_KEY } from "@/lib/session";
 import type { LoginResponse } from "@/lib/types";
 
-export default function LoginPage() {
-  const router = useRouter();
+function safeNext(next: string | null): string {
+  // only same-origin paths; never an absolute or protocol-relative URL
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/";
+}
+
+function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const t = useT();
+  const f = useFormat();
+  const params = useSearchParams();
+  const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api<LoginResponse>("/auth/login", { json: { email, password } });
-      router.replace("/");
+      const res = await api<LoginResponse>("/auth/login", { method: "POST", json: { email, password } });
+      qc.setQueryData(["me"], { user: res.user, memberships: res.memberships });
+      window.location.assign(safeNext(params.get("next")));
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : "UNKNOWN_ERROR";
-      setError(errorMessage(code, (err as Error).message));
-    } finally {
+      setError(err instanceof ApiError ? f.error(err.code, err.message) : t.app.errorBody);
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div>
-          <div className="mb-3 h-8 w-8 rounded-lg bg-indigo-600" aria-hidden />
-          <h1 className="text-xl font-semibold tracking-tight">Sign in to AcademicGuard</h1>
-          <p className="mt-1 text-sm text-slate-500">Accounts are created by your institution administrator.</p>
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Logo className="size-8" />
+            <span className="text-lg font-semibold">{t.app.name}</span>
+          </div>
+          <div role="group" aria-label={t.app.language} className="flex rounded-md border border-line p-0.5">
+            {(["en", "el"] as Lang[]).map((l) => (
+              <button
+                key={l}
+                type="button"
+                lang={l}
+                aria-pressed={lang === l}
+                onClick={() => setLang(l)}
+                className={`rounded px-2 py-0.5 text-xs font-semibold ${lang === l ? "bg-sunk text-ink" : "text-ink-3"}`}
+              >
+                {l === "en" ? "EN" : "ΕΛ"}
+              </button>
+            ))}
+          </div>
         </div>
-        <label className="block text-sm">
-          <span className="text-slate-700">Email</span>
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
-          />
-        </label>
-        <label className="block text-sm">
-          <span className="text-slate-700">Password</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
-          />
-        </label>
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+        <div className="rounded-[var(--radius-panel)] border border-line bg-surface p-6 shadow-raised">
+          <h1 className="text-xl font-semibold">{t.auth.title}</h1>
+          <p className="mt-1 text-sm text-ink-3">{t.auth.intro}</p>
+          {params.get("expired") && (
+            <Notice tone="warn" className="mt-4">
+              {t.auth.expired}
+            </Notice>
+          )}
+          {params.get("signedout") && (
+            <Notice tone="neutral" className="mt-4">
+              {t.auth.signedOut}
+            </Notice>
+          )}
+          <form onSubmit={submit} className="mt-5 flex flex-col gap-4" noValidate>
+            <Field label={t.auth.email}>
+              <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label={t.auth.password}>
+              <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+            {error && (
+              <p role="alert" className="text-sm font-medium text-danger">
+                {error}
+              </p>
+            )}
+            <Button type="submit" variant="primary" loading={busy} disabled={!email || !password}>
+              {busy ? t.auth.submitting : t.auth.submit}
+            </Button>
+          </form>
+        </div>
+        <p className="mt-4 text-xs text-ink-3">{t.auth.noRegistration}</p>
+      </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  const [lang, setLangState] = useState<Lang>("en");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved === "el" || saved === "en") setLangState(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    document.documentElement.lang = l;
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  return (
+    <I18nProvider lang={lang}>
+      <Suspense>
+        <LoginForm lang={lang} setLang={setLang} />
+      </Suspense>
+    </I18nProvider>
   );
 }

@@ -1038,3 +1038,76 @@ class AiWindowPrediction(Base):
         CheckConstraint("(label = 'excluded') = (probability IS NULL)", name="probability_iff_analyzed"),
         CheckConstraint("probability IS NULL OR (probability >= 0 AND probability <= 1)", name="probability_range"),
     )
+
+
+# --------------------------------------------------------------------------- reporting platform (Phase 4)
+
+
+REVIEW_STATUSES = ("not_reviewed", "in_review", "reviewed", "clarification_requested", "dismissed")
+REVIEW_ENTRY_KINDS = ("note", "clarification_request", "student_explanation", "correction", "context")
+
+
+class TeacherReview(Base):
+    """A reviewer's private review state for one document version. Only its author can read it;
+    it never changes any analysis result and triggers no action (docs/TEACHER_WORKFLOW.md)."""
+
+    __tablename__ = "teacher_reviews"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False, index=True)
+    reviewer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
+                                                        index=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="not_reviewed")
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "reviewer_user_id", name="uq_review_version_reviewer"),
+        CheckConstraint("status in (" + ",".join(f"'{s}'" for s in REVIEW_STATUSES) + ")", name="status_valid"),
+    )
+
+
+class TeacherReviewEntry(Base):
+    """One note of a review, optionally anchored to a passage (layer-B offsets of the review's
+    document version) and to an engine's result."""
+
+    __tablename__ = "teacher_review_entries"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    review_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teacher_reviews.id", ondelete="CASCADE"),
+                                                 nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    engine: Mapped[str | None] = mapped_column(String(30))  # similarity | ai_writing | integrity
+    target_ref: Mapped[str | None] = mapped_column(String(64))  # match id, window seq, flag id
+    start_offset: Mapped[int | None] = mapped_column(Integer)
+    end_offset: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("kind in (" + ",".join(f"'{s}'" for s in REVIEW_ENTRY_KINDS) + ")", name="kind_valid"),
+        CheckConstraint("engine IS NULL OR engine in ('similarity','ai_writing','integrity')", name="engine_valid"),
+        CheckConstraint("(start_offset IS NULL) = (end_offset IS NULL)", name="offsets_paired"),
+        CheckConstraint("start_offset IS NULL OR (start_offset >= 0 AND end_offset > start_offset)",
+                        name="offsets_valid"),
+        CheckConstraint("char_length(body) between 1 and 5000", name="body_length"),
+    )
+
+
+class UserPreference(Base):
+    """Per-user interface and workflow defaults. Interface language lives on ``users``."""
+
+    __tablename__ = "user_preferences"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    theme: Mapped[str] = mapped_column(String(10), nullable=False, default="system")
+    default_analyses: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    default_repository_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    default_retention_days: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("theme in ('system','light','dark')", name="theme_valid"),
+        CheckConstraint("default_retention_days IS NULL OR default_retention_days between 1 and 3650",
+                        name="retention_range"),
+    )

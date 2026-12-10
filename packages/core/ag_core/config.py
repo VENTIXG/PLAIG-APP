@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     ai_qualifying_languages: str = "en,el"
     # AI-writing models (Phase 3): registry artifact_uri values are file names inside this directory
     ai_model_dir: str = "ml/artifacts"
+    # AI-writing reporting policy (Phase 4): when set, an "available" result whose flagged share of
+    # analysed words is above 0 and below this percentage is shown to ordinary report viewers
+    # (teachers) only as "below the reporting threshold": the share, the window probabilities and
+    # the flagged windows are removed from their API responses. Institution admins see the full
+    # result. None (default) = no suppression. Application policy, not a scientific threshold.
+    ai_report_suppress_below_percent: float | None = None
 
     # privacy
     default_retention_days: int | None = None  # None = keep until deleted by an authorised user

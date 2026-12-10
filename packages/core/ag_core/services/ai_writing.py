@@ -359,3 +359,31 @@ def withdraw_model(db: Session, name: str, version: str) -> ModelRegistryEntry:
     entry.status = "withdrawn"
     db.flush()
     return entry
+
+
+# --------------------------------------------------------------------------- reporting policy (Phase 4)
+
+
+def is_suppressed(row: AiWritingResult, p: Principal) -> bool:
+    """True when the configured low-range policy hides this result's numbers from ``p``."""
+    threshold = get_settings().ai_report_suppress_below_percent
+    if threshold is None or row.status != "available" or not row.summary:
+        return False
+    if p.is_institution_admin(row.institution_id):
+        return False
+    share = float(row.summary.get("ai_consistent_word_share") or 0.0) * 100.0
+    return 0.0 < share < float(threshold)
+
+
+SUPPRESSED_EXPLANATION = ("Some analysed passages reached the model's threshold, but their share of the analysed "
+                          "text is below the reporting threshold configured by your institution, so no figures or "
+                          "passages are shown. An institution administrator can see the full result.")
+
+
+def suppressed_summary(row: AiWritingResult) -> dict:
+    s = row.summary or {}
+    return {"document_indication": "below_reporting_threshold", "suppressed": True,
+            "suppress_below_percent": get_settings().ai_report_suppress_below_percent,
+            "windows_total": s.get("windows_total"), "windows_analyzed": s.get("windows_analyzed"),
+            "windows_excluded": s.get("windows_excluded"),
+            "analyzed_word_share_of_qualifying": s.get("analyzed_word_share_of_qualifying")}

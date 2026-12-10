@@ -47,6 +47,7 @@ const LABELS: Record<AiWindow["label"], string> = {
   inconclusive: "Inconclusive",
   not_flagged: "Not flagged",
   excluded: "Not analysed",
+  not_reported: "Not reported (below the reporting threshold)",
 };
 
 export function windowLabel(w: Pick<AiWindow, "label" | "excluded_reason">): string {
