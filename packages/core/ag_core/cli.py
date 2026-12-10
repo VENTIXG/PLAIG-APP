@@ -187,3 +187,43 @@ def _max_upload() -> int:
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("register-ai-model")
+def register_ai_model(
+    artifact: str = typer.Option(..., help="artifact file name inside AG_AI_MODEL_DIR"),
+    evaluation: str = typer.Option(..., help="evaluation report JSON written by ml/pipeline/evaluate.py"),
+) -> None:
+    """Register an AI-writing model. It becomes 'validated' (and runs) only for languages whose
+    pre-registered evaluation criteria all passed for exactly this artifact."""
+    import json
+    from pathlib import Path
+
+    from ag_ai_detection.model import ModelLoadError
+
+    from .db import session_scope
+    from .errors import AppError
+    from .services.ai_writing import register_model
+
+    report = json.loads(Path(evaluation).read_text(encoding="utf-8"))
+    try:
+        with session_scope() as db:
+            e = register_model(db, artifact, report)
+            typer.echo(f"{e.name} {e.version}: status={e.status} languages={','.join(e.languages)}")
+    except AppError as exc:
+        typer.echo(f"error: {exc.code}: {exc.message}", err=True)
+        raise typer.Exit(1) from None
+    except ModelLoadError as exc:
+        typer.echo(f"error: {exc.code}", err=True)
+        raise typer.Exit(1) from None
+
+
+@app.command("withdraw-ai-model")
+def withdraw_ai_model(name: str = typer.Option(...), version: str = typer.Option(...)) -> None:
+    """Withdraw an AI-writing model: it stops being used immediately."""
+    from .db import session_scope
+    from .services.ai_writing import withdraw_model
+
+    with session_scope() as db:
+        e = withdraw_model(db, name, version)
+        typer.echo(f"{e.name} {e.version}: status={e.status}")

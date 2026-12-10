@@ -1,0 +1,12 @@
+Phase 3 backend image build (2026-12-10).
+Built with infrastructure/docker/python.Dockerfile plus two lines, kept outside the repository, that install the sandbox's TLS-intercepting proxy CA (same method as Phase 2), INSTALL_OCR=false:
+$ docker build --network host --build-context ccrca=/root/.ccr --build-arg INSTALL_OCR=false -f <scratch>/verify3.python.Dockerfile -t academicguard-backend:phase3 .
+#23 unpacking to docker.io/library/academicguard-backend:phase3
+#23 unpacking to docker.io/library/academicguard-backend:phase3 2.7s done
+#23 DONE 13.7s
+
+$ docker run --rm -e AG_SECRET_KEY=x academicguard-backend:phase3 python -c "<create_app; list openapi paths; list AG_AI_MODEL_DIR; import numpy; engine_status([])>"
+59 API paths; ['/api/v1/ai-writing/results/{result_id}', '/api/v1/documents/{document_id}/ai-writing']
+/app/ml/artifacts ['README.md']
+numpy absent (training deps not in image)
+AI_MODEL_UNAVAILABLE

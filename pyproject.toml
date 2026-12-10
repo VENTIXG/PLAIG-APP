@@ -36,6 +36,12 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
 ]
+ml = [
+    "numpy>=2.1",
+    "pyarrow>=18",
+    "scikit-learn>=1.6",
+    "scipy>=1.14",
+]
 
 [project.scripts]
 academicguard = "ag_core.cli:app"

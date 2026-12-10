@@ -180,3 +180,58 @@ export interface Capability {
   category: string;
   detail: string;
 }
+
+// ---------------------------------------------------------------- AI-writing (Phase 3)
+
+export type AiResultStatus =
+  | "queued"
+  | "running"
+  | "available"
+  | "inconclusive"
+  | "unsupported_language"
+  | "text_too_short"
+  | "insufficient_data"
+  | "model_unavailable"
+  | "failed"
+  | "cancelled";
+
+export interface AiWindow {
+  seq: number;
+  start_offset: number;
+  end_offset: number;
+  word_count: number;
+  language: string;
+  probability: number | null;
+  label: "ai_consistent" | "inconclusive" | "not_flagged" | "excluded";
+  excluded_reason: string | null;
+  text: string | null;
+}
+
+export interface AiWritingResult {
+  id: Uuid;
+  document_version_id: Uuid;
+  job_id: Uuid | null;
+  analysis_run_id: Uuid | null;
+  status: AiResultStatus;
+  reason_code: string | null;
+  engine_version: string;
+  language: string | null;
+  qualifying_words: number | null;
+  analyzed_words: number | null;
+  model: { name: string; version: string; languages: string[] }[] | null;
+  summary: {
+    windows_analyzed: number;
+    windows_excluded: number;
+    ai_consistent_windows: number;
+    ai_consistent_word_share: number;
+    inconclusive_word_share: number;
+    not_flagged_word_share: number;
+    document_indication: "ai_consistent_passages_found" | "no_ai_consistent_passages" | null;
+  } | null;
+  explanation: string | null;
+  limitations: string[];
+  error_code: string | null;
+  created_at: string;
+  completed_at: string | null;
+  windows: AiWindow[] | null;
+}

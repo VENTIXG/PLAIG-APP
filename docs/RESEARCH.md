@@ -129,3 +129,26 @@ what was actually fetched in Phase 2. It **supersedes** the Phase 1 statements a
 No access was claimed or obtained to any vendor's source code, private corpus, indexes, settings or APIs.
 No patent clearance or freedom-to-operate analysis was done. US 6,757,675 and CA2810041C are recorded for
 legal review (PRIVACY.md §6).
+
+## 6. Phase 3 research: AI-writing detection data and method (2026-12-10)
+
+### 6.1 Access and verification
+
+| Item | Result |
+|------|--------|
+| Hugging Face datasets HC3, MAGE, greek_legal_code, GPT-4-Self-Instruct-Greek, EU-Instruct-Following-Synthetic, wikimedia/wikipedia (el) | **Read (verified).** Dataset cards and files were downloaded at pinned revisions; sha256 of every file is in `ml/datasets/manifests/`. Licences are quoted from the cards; the permitted-use assessment in each manifest is ours and is **not legal advice**. |
+| MAGE label encoding | **Verified** by reading rows: `label = 1` is **human**, `label = 0` is machine (contrary to a common convention). `sources.py` asserts consistency with the `src` field. |
+| HC3 tokenisation artefacts | **Verified**: many HC3 human answers carry detokenisation artefacts (e.g. `it 's`) that would let a model learn the corpus instead of the writing. Canonicalisation (`aifeat-1`) removes spacing before punctuation and apostrophes. |
+| RAID dataset | **Not used.** ~11.7 GB; not downloaded in this environment. |
+| A public Greek dataset pairing human and machine-generated texts for the same prompts/genre | **Not found** (Hugging Face search, 2026-12-10). This is the reason Greek has no validated model (docs/AI_DETECTION_EVALUATION.md). |
+| A public dataset of machine-translated vs original text suitable for this task | **Not found**; translated text is not evaluated. |
+| Commercial detectors' (incl. Turnitin) models, thresholds, data | **Unknown proprietary detail.** Not accessed, not requested and not reproduced. No vendor's private code, data, model or API was used. |
+
+### 6.2 Claims used in Phase 3
+
+| Claim | Label | Use |
+|-------|-------|-----|
+| Window-based analysis of long-form prose with document-level aggregation | **Independent design** (the Phase 1 assumption about vendors remains unverified) | `win-1` windows, `document_indication`. |
+| Linear models on character/word n-grams are a reasonable, transparent baseline for machine-generated-text detection | Background knowledge (unverified assumption for this specific configuration); its actual performance here is **measured** in docs/AI_DETECTION_EVALUATION.md | `aidetect-linear-1`. |
+| Platt scaling yields calibrated probabilities on data like the calibration split | **Verified on held-out data** only to the extent reported (ECE, reliability table); not established for other domains | Calibrated window probabilities. |
+| Detectors produce more false positives on non-native, formulaic and edited human writing | Background knowledge from the literature; **not verified** for this model (no such labelled data available) | Listed as a limitation on every result. |

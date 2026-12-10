@@ -74,7 +74,7 @@ responses `Cache-Control: no-store` and `Content-Security-Policy: default-src 'n
 | GET | `/documents/{id}/qualification` | Layer E assessment and segments. Includes a `note` that eligibility is a policy, not an analysis. |
 | GET | `/documents/{id}/original` | The unmodified original file (`Content-Disposition: attachment` with an RFC 5987 filename). Audited. |
 | GET | `/documents/{id}/analyses` | Engine statuses and recorded runs. |
-| POST | `/documents/{id}/analyses` | `{engines: [ai_writing, similarity, translated_similarity, integrity]}`. Since Phase 2: `similarity` queues a run with the default scope (every repository the caller may match against) and returns its id in `similarity_run_ids`; if it cannot run, a run with status `NOT_ELIGIBLE` and `status_reason` = the error code (e.g. `NO_COMPARISON_TARGETS`, `DOCUMENT_NOT_PROCESSED`) is recorded. `integrity` runs immediately. `ai_writing` and `translated_similarity` are recorded as `MODEL_UNAVAILABLE` with `result_summary: null`. **An unavailable engine never returns a score.** |
+| POST | `/documents/{id}/analyses` | `{engines: [ai_writing, similarity, translated_similarity, integrity]}`. Since Phase 2: `similarity` queues a run with the default scope (every repository the caller may match against) and returns its id in `similarity_run_ids`; if it cannot run, a run with status `NOT_ELIGIBLE` and `status_reason` = the error code (e.g. `NO_COMPARISON_TARGETS`, `DOCUMENT_NOT_PROCESSED`) is recorded. `integrity` runs immediately. Since Phase 3: `ai_writing` queues an AI-writing analysis when a validated model exists (id in `ai_writing_result_ids`), otherwise it is recorded as `MODEL_UNAVAILABLE`; `translated_similarity` is recorded as `MODEL_UNAVAILABLE`, both with `result_summary: null`. **An unavailable engine never returns a score.** |
 
 ### Jobs
 | Method | Path | Notes |
@@ -136,6 +136,20 @@ Job error codes include the document-processing codes (`MALFORMED_DOCUMENT`,
 | GET | `/documents/{id}/citations` | Rule-based citation, quotation and bibliography annotations with layer-B offsets and confidence. |
 | POST / GET | `/documents/{id}/integrity` | Run / read the integrity inspection: flags with code, offsets, evidence, explanation and `legitimate_explanations`, plus per-check coverage. 409 `DOCUMENT_NOT_PROCESSED`; GET 404 `NO_INSPECTION`. |
 
+### AI-writing (Phase 3, see AI_DETECTION.md)
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/documents/{id}/ai-writing` | → 202 `AiWritingResultOut`. Queues a job `AI_WRITING_ANALYSIS` when a validated model is registered; otherwise the result is returned at once with status `model_unavailable` (no job, no numbers). 409 `DOCUMENT_NOT_PROCESSED`; 422 `NOT_A_SUBMISSION`; 404 outside the caller's scope. |
+| GET | `/documents/{id}/ai-writing` | Results for all versions of the document, newest first (no windows). |
+| GET | `/ai-writing/results/{result_id}` | One result with its windows (`seq, start_offset, end_offset, word_count, language, probability, label, excluded_reason`); offsets are layer-B offsets of `document_version_id`. `include_text=true` adds each window's text. 404 outside the caller's scope. |
+
+`AiWritingResultOut`: `status` (`queued`, `running`, `available`, `inconclusive`, `unsupported_language`,
+`text_too_short`, `insufficient_data`, `model_unavailable`, `failed`, `cancelled`), `reason_code`,
+`engine_version`, `language`, `qualifying_words`, `analyzed_words`, `model` (name, version, sha256,
+languages, thresholds), `summary` (**null unless `available`/`inconclusive`**), `explanation`,
+`limitations`, `error_code`, timestamps. `probability` is the calibrated probability of the model's
+AI-generated training class; it is never an authorship verdict.
+
 ### System
 | Method | Path | Notes |
 |--------|------|-------|
@@ -147,7 +161,7 @@ Job error codes include the document-processing codes (`MALFORMED_DOCUMENT`,
 `PDF_SUPPORTED`, `DOCX_SUPPORTED`, `TXT_SUPPORTED`, `RTF_SUPPORTED`, `PASTED_TEXT_SUPPORTED`,
 `GREEK_TOKENIZATION_AVAILABLE`, `ENGLISH_TOKENIZATION_AVAILABLE`,
 `LANGUAGE_IDENTIFICATION_AVAILABLE`, one of `OCR_AVAILABLE` / `OCR_UNAVAILABLE` /
-`OCR_LANGUAGE_UNAVAILABLE` / `OCR_DISABLED` (detected at runtime), `AI_MODEL_UNAVAILABLE`,
+`OCR_LANGUAGE_UNAVAILABLE` / `OCR_DISABLED` (detected at runtime), `AI_MODEL_UNAVAILABLE` or (Phase 3, with a validated model) `AI_WRITING_AVAILABLE`,
 `SIMILARITY_ENGINE_AVAILABLE` (Phase 2), `TRANSLATED_MATCHING_UNAVAILABLE`, `SEMANTIC_MODEL_UNAVAILABLE`,
 `INTEGRITY_INSPECTION_AVAILABLE` (Phase 2), `INTERNET_SEARCH_NOT_CONFIGURED`, per academic provider
 `OPENALEX_ACADEMIC_PROVIDER_DISABLED` / `…_ACADEMIC_METADATA_AVAILABLE` (likewise `CROSSREF_…`) and
@@ -166,6 +180,16 @@ the provider codes above, `NO_FULL_TEXT`,
 `INVALID_FILTERS`, `RUN_NOT_COMPLETED`, `NO_INSPECTION`. Job error codes: `SIMILARITY_RUN_MISSING`,
 `DOCUMENT_TEXT_MISSING`, `FINGERPRINT_CONFIG_CHANGED`, `SOURCE_VERSION_MISSING`, `SOURCE_TEXT_MISSING`.
 Source-version `indexing_error`: `BELOW_SHINGLE_LENGTH`, `NO_TOKENS`, or the processing job's error code.
+
+### Phase 3 codes
+
+Result `reason_code`: `ANALYZED`, `MOSTLY_INCONCLUSIVE_WINDOWS`, `TOO_FEW_QUALIFYING_WORDS`,
+`TOO_FEW_ANALYSABLE_WORDS`, `LANGUAGE_NOT_VALIDATED`, `UNSUPPORTED_LANGUAGE`, `POOR_EXTRACTION_QUALITY`,
+`NO_VALIDATED_MODEL`, `MODEL_ARTIFACT_MISSING`, `MODEL_ARTIFACT_CHECKSUM_MISMATCH`, `MODEL_ARTIFACT_INVALID`.
+Window `excluded_reason`: `language_not_validated`, `unsupported_language`, `window_below_minimum_length`.
+Job error codes: `AI_RESULT_MISSING`, `DOCUMENT_TEXT_MISSING`, `AI_WINDOW_OFFSETS_INVALID`.
+Registry (CLI `register-ai-model`): `MODEL_ARTIFACT_MISSING`, `EVALUATION_ARTIFACT_MISMATCH`,
+`EVALUATION_CRITERIA_MISMATCH`.
 
 ## 4. Data contracts for later phases
 

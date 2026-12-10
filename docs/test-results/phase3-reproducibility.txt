@@ -1,0 +1,18 @@
+Phase 3 — reproducibility check (2026-12-10)
+
+First run (artefact evaluated in docs/AI_DETECTION_EVALUATION.md):
+$ .venv/bin/python -m ml.pipeline.train --prepared $PREP/en --out ml/artifacts/aidetect-en-1.0.0.json.gz --report ml/evaluation/reports/train-en.json
+(after evaluation the artefact was moved to the git-ignored ml/models/ because it failed validation)
+
+Second, independent run with the final (refactored: fit_and_package) training code:
+$ .venv/bin/python -m ml.pipeline.train --prepared $PREP/en --out $SCRATCH/repro/aidetect-en-1.0.0.json.gz --report $SCRATCH/repro/train-en.json
+C=0.5: validation log-loss 0.3989
+C=2.0: validation log-loss 0.3425
+C=8.0: validation log-loss 0.3069
+{"C": 8.0, "thresholds": {"ai": 0.8886678181842359, "low": 0.2}, "calibration": {"a": 1.1538507668598297, "b": 0.2539161559232267}}
+
+$ sha256sum repro/aidetect-en-1.0.0.json.gz ml/models/aidetect-en-1.0.0.json.gz
+0a6af587fbae986570020d0bf76dc52012ac03d1d1a3a3be958753ababb31881  repro/aidetect-en-1.0.0.json.gz 
+0a6af587fbae986570020d0bf76dc52012ac03d1d1a3a3be958753ababb31881  ml/models/aidetect-en-1.0.0.json.gz
+$ diff <(json.tool repro/train-en.json) <(json.tool ml/evaluation/reports/train-en.json)
+(no differences) -> REPORT_IDENTICAL

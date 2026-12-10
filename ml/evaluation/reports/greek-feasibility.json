@@ -1,0 +1,83 @@
+{
+  "english_model_on_greek": {
+    "ai_gpt4_selfinstruct": {
+      "flagged_ai_consistent": 1711,
+      "rate": 1.0,
+      "windows": 1711
+    },
+    "human_legal": {
+      "flagged_ai_consistent": 2291,
+      "rate": 1.0,
+      "windows": 2291
+    },
+    "human_wikipedia": {
+      "flagged_ai_consistent": 3312,
+      "rate": 0.9955,
+      "windows": 3327
+    },
+    "model": "aidetect-en 1.0.0",
+    "threshold": 0.8886678181842359
+  },
+  "feasibility_model": {
+    "C": 8.0,
+    "thresholds": {
+      "ai": 0.8,
+      "low": 0.2
+    },
+    "train_windows": {
+      "ai_generated": 1897,
+      "human": 2007
+    },
+    "trained_on": "el-legal-human (human) vs el-eu-instruct (AI), grouped 70/15/15 split",
+    "validation_windows": {
+      "ai_generated": 431,
+      "human": 414
+    }
+  },
+  "purpose": "feasibility study; NOT a validation; the model is not packaged or registered",
+  "results": {
+    "same_sources_held_out_ge100": {
+      "accuracy": 1.0,
+      "brier": 0.0,
+      "ece_10": 0.0,
+      "f1": 1.0,
+      "false_negative_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "false_positive_rate_wilson95": [
+        0.0,
+        0.0104
+      ],
+      "fn": 0,
+      "fp": 0,
+      "n_ai": 326,
+      "n_human": 364,
+      "pr_auc": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_wilson95": [
+        0.9884,
+        1.0
+      ],
+      "roc_auc": 1.0,
+      "threshold": 0.8,
+      "tn": 364,
+      "tp": 326
+    },
+    "unseen_generator_ai_gpt4_selfinstruct_ge100": {
+      "flagged_ai_consistent": 1664,
+      "rate": 0.9725,
+      "windows": 1711
+    },
+    "unseen_genre_human_wikipedia_ge100": {
+      "flagged_ai_consistent": 2452,
+      "rate": 0.737,
+      "windows": 3327
+    }
+  },
+  "windows_by_source": {
+    "el-eu-instruct/ai_generated": 2766,
+    "el-gpt4-selfinstruct/ai_generated": 1747,
+    "el-legal-human/human": 2855,
+    "el-wikipedia-human/human": 3618
+  }
+}

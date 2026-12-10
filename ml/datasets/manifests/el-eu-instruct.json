@@ -1,0 +1,28 @@
+{
+  "id": "el-eu-instruct",
+  "name": "EU Instruct Synthetic (Greek config)",
+  "source": "https://huggingface.co/datasets/openeurollm/EU-Instruct-Following-Synthetic",
+  "revision": "a8b22fd1aab0b692b61c2f0a70db164ec47960a6",
+  "files": [
+    {
+      "path": "el/train.parquet",
+      "local": "el_eu_instruct.parquet",
+      "sha256": "b3b735b5f24bb838d923df6cb070d2d75c29ba4b26c6d10558e8717c3f624ab2"
+    }
+  ],
+  "license": "Apache-2.0 as stated on the dataset card.",
+  "permitted_use_assessment": "Use permitted under Apache-2.0.",
+  "languages": [
+    "el"
+  ],
+  "collection": "Synthetic single-turn instruction/response pairs from the 'synthgen-if' pipeline; the generating model is not named on the card.",
+  "categories": {
+    "ai_generated": "assistant messages"
+  },
+  "label_definitions": "ai_generated = synthetic assistant response per the card; generator unknown.",
+  "split_policy": "Greek feasibility experiment only.",
+  "known_limitations": [
+    "Generator unknown; instruction-following register."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/fetch.py; files are verified against sha256."
+}

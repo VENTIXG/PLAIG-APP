@@ -30,13 +30,16 @@ COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 COPY migrations ./migrations
 COPY alembic.ini ./
+# AI-writing model artefacts (only validated ones are used; see ml/README.md). AG_AI_MODEL_DIR=/app/ml/artifacts
+COPY ml/artifacts ./ml/artifacts
 RUN uv sync --frozen --no-dev --no-editable
 
 RUN groupadd --system ag && useradd --system --gid ag --home-dir /app --shell /usr/sbin/nologin ag \
  && mkdir -p /data/storage && chown -R ag:ag /data
 USER ag
 
-ENV AG_STORAGE_ROOT=/data/storage
+ENV AG_STORAGE_ROOT=/data/storage \
+    AG_AI_MODEL_DIR=/app/ml/artifacts
 VOLUME ["/data/storage"]
 EXPOSE 8000
 

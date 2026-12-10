@@ -2,7 +2,7 @@
 
 An independent, self-hostable academic-integrity platform for Greek and English documents.
 
-**Current state: Phase 2 of 5 (similarity engine).**
+**Current state: Phase 3 of 5 (AI-writing detection engine; no model validated yet).**
 
 * **Phase 1** covers accounts, secure document ingestion (PDF, DOCX, TXT, RTF, pasted text), sandboxed text
   extraction with exact offsets, Greek/English language processing, background jobs and a minimal web UI.
@@ -14,9 +14,15 @@ An independent, self-hostable academic-integrity platform for Greek and English 
   * citation and quotation recognition;
   * document integrity indicators;
   * a REST API for all of these.
+* **Phase 3** adds an AI-writing detection engine (independent of similarity): documented public datasets,
+  a reproducible training/evaluation pipeline, a calibrated window-level model runtime, explicit result
+  statuses, API, background job, storage and a UI panel. **No model passed the pre-registered validation
+  criteria** (English failed the out-of-distribution false-positive limit; Greek lacks suitable public
+  data), so the engine reports `model_unavailable` and produces no score. See docs/AI_DETECTION.md and
+  docs/AI_DETECTION_EVALUATION.md.
 
 **Matching covers only sources indexed in this installation.** No internet, publisher or third-party corpus is
-searched. Semantic and translated matching are unavailable, and so is AI-writing detection. The system reports
+searched. Semantic and translated matching are unavailable, and so is AI-writing detection (no validated model). The system reports
 each of them explicitly (`SEMANTIC_MODEL_UNAVAILABLE`, `TRANSLATED_MATCHING_UNAVAILABLE`,
 `AI_MODEL_UNAVAILABLE`) and never shows a placeholder score. The web UI does not yet display similarity
 reports; that is planned for Phase 4.

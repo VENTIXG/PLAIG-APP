@@ -307,6 +307,7 @@ def request_analyses(document_id: uuid.UUID, body: schemas.AnalysisRequest, requ
     rid = request_id(request)
     jobs = []
     sim_runs = []
+    ai_results = []
     for engine in dict.fromkeys(body.engines):
         st = statuses[AnalysisEngine(engine)]
         if st.available and engine == AnalysisEngine.SIMILARITY:
@@ -318,6 +319,13 @@ def request_analyses(document_id: uuid.UUID, body: schemas.AnalysisRequest, requ
                 db.add(AnalysisRun(document_version_id=v.id, engine=engine, engine_version=st.engine_version,
                                    status=AnalysisRunStatus.NOT_ELIGIBLE, status_reason=exc.code,
                                    result_summary=None, requested_by_user_id=principal.id))
+            continue
+        if st.available and engine == AnalysisEngine.AI_WRITING:
+            from ag_core.services import ai_writing as ai_service
+            ai_row, ai_job = ai_service.create_analysis(db, principal, doc.id, request_id=rid)
+            ai_results.append(ai_row.id)
+            if ai_job is not None:
+                jobs.append(ai_job.id)
             continue
         if st.available and engine == AnalysisEngine.INTEGRITY:
             try:
@@ -340,4 +348,5 @@ def request_analyses(document_id: uuid.UUID, body: schemas.AnalysisRequest, requ
     db.expire_all()
     out = get_analyses(document_id, db, principal)
     out.similarity_run_ids = sim_runs
+    out.ai_writing_result_ids = ai_results
     return out

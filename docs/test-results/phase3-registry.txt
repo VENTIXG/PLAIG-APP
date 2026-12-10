@@ -1,0 +1,11 @@
+$ AG_AI_MODEL_DIR=ml/models academicguard register-ai-model --artifact aidetect-en-1.0.0.json.gz --evaluation ml/evaluation/reports/evaluate-en.json
+aidetect-en 1.0.0: status=registered languages=en
+
+$ psql ... -c "select name, version, status, languages, artifact_sha256, validated_at, notes from model_registry_entries"
+    name     | version |   status   | languages |                         artifact_sha256                          | validated_at |                  notes                   
+-------------+---------+------------+-----------+------------------------------------------------------------------+--------------+------------------------------------------
+ aidetect-en | 1.0.0   | registered | ["en"]    | 0a6af587fbae986570020d0bf76dc52012ac03d1d1a3a3be958753ababb31881 |              | criteria not met: not used for inference
+(1 row)
+
+$ python -c "engine_status(registry rows)"
+AI_MODEL_UNAVAILABLE False No validated AI-writing detection model is registered. No AI-writing results are produced.

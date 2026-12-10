@@ -1,0 +1,37 @@
+{
+  "caps": {
+    "eval_only": 3000
+  },
+  "datasets": {
+    "el-eu-instruct": "a8b22fd1aab0b692b61c2f0a70db164ec47960a6",
+    "el-gpt4-selfinstruct": "ab608c2b3109c38d1fd7bf82790998b933aa28cb",
+    "el-legal-human": "de0fdb34424f07d1ac6f0ede23ee0ed44bd9f5d1",
+    "el-wikipedia-human": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
+  },
+  "dropped": {
+    "duplicate_same_split": 3990,
+    "language_mismatch": 201,
+    "no_window_of_min_length": 2094,
+    "sampling_cap": 210185
+  },
+  "language": "el",
+  "min_train_words": 50,
+  "records_in": {
+    "el-eu-instruct/eval_only/ai_generated": 138048,
+    "el-gpt4-selfinstruct/eval_only/ai_generated": 1745,
+    "el-legal-human/eval_only/human": 9516,
+    "el-wikipedia-human/eval_only/human": 75611
+  },
+  "window_config": {
+    "max_words": 300,
+    "min_words": 100,
+    "target_words": 200,
+    "version": "win-1"
+  },
+  "windows_out": {
+    "el-eu-instruct/eval_only/ai_generated": 2766,
+    "el-gpt4-selfinstruct/eval_only/ai_generated": 1747,
+    "el-legal-human/eval_only/human": 2855,
+    "el-wikipedia-human/eval_only/human": 3618
+  }
+}

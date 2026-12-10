@@ -47,6 +47,16 @@ made.** Each deploying institution must carry out its own assessment (see §6).
 * No automated decision-making about students. Any future indication must be presented as decision
   support for a teacher's review, not as a verdict.
 
+### Phase 3 (AI-writing)
+
+* AI-writing analysis runs locally; no text leaves the installation. Results, windows and job details are
+  stored per document version and deleted with the document (cascade). Audit events and job stages hold
+  counts and codes only.
+* Results are decision support for human review, never automated decisions; every result carries its
+  limitations. No model is currently validated, so no AI-writing indication is produced.
+* Before any model is enabled, item 3 of §6 (EU AI Act classification) and the risk to non-native and
+  formulaic writers must be assessed by the institution.
+
 ## 4. Gaps to address before production use
 
 | Gap | Notes |

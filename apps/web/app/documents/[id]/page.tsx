@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { AiWritingPanel } from "@/components/AiWritingPanel";
 import { JobProgress } from "@/components/JobProgress";
 import { Card, ErrorNote, Shell } from "@/components/Shell";
 import { api, ApiError } from "@/lib/api";
@@ -217,6 +218,10 @@ export default function DocumentPage() {
                 <p className="mt-2 text-xs text-slate-500">{qual.note}</p>
               </Card>
             )}
+
+            <Card title="AI-writing indication">
+              <AiWritingPanel documentId={id} enabled={!!job && isTerminal(job.status) && !!text} onError={fail} />
+            </Card>
 
             <Card title="Analysis engines">
               {!analyses ? (

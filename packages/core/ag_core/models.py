@@ -85,6 +85,7 @@ class JobType(StrEnum):
     DOCUMENT_PROCESSING = "DOCUMENT_PROCESSING"
     SOURCE_INDEXING = "SOURCE_INDEXING"
     SIMILARITY_ANALYSIS = "SIMILARITY_ANALYSIS"
+    AI_WRITING_ANALYSIS = "AI_WRITING_ANALYSIS"  # Phase 3
 
 
 class DocumentPurpose(StrEnum):
@@ -967,3 +968,73 @@ class StorageDeletion(Base):
     requested_at: Mapped[datetime] = _ts()
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(String(200))
+
+
+# --------------------------------------------------------------------------- AI-writing analysis (Phase 3)
+
+
+AI_RESULT_STATUSES = ("queued", "running", "available", "inconclusive", "unsupported_language", "text_too_short",
+                      "insufficient_data", "model_unavailable", "failed", "cancelled")
+
+
+class AiWritingResult(Base):
+    """One AI-writing analysis of a document version. ``summary`` is non-null only for the
+    statuses ``available`` and ``inconclusive``; every other status carries its reason code and
+    explanation and no numbers. Kept separate from similarity results (no shared scores)."""
+
+    __tablename__ = "ai_writing_results"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False, index=True)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analysis_jobs.id", ondelete="SET NULL"))
+    analysis_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analysis_runs.id", ondelete="SET NULL"))
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    model_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("model_registry_entries.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="queued")
+    reason_code: Mapped[str | None] = mapped_column(String(60))
+    engine_version: Mapped[str] = mapped_column(String(60), nullable=False)
+    language: Mapped[str | None] = mapped_column(String(16))
+    qualifying_words: Mapped[int | None] = mapped_column(Integer)
+    analyzed_words: Mapped[int | None] = mapped_column(Integer)
+    model_info: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    explanation: Mapped[str | None] = mapped_column(Text)
+    limitations: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+
+    __table_args__ = (
+        CheckConstraint("status in (" + ",".join(f"'{s}'" for s in AI_RESULT_STATUSES) + ")", name="status_valid"),
+        CheckConstraint("summary IS NULL OR status in ('available','inconclusive')", name="summary_only_when_analyzed"),
+    )
+
+
+class AiWindowPrediction(Base):
+    """A window of a document version (layer-B offsets) and its calibrated probability of
+    belonging to the model's AI-generated training class; null when the window was excluded."""
+
+    __tablename__ = "ai_window_predictions"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    result_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ai_writing_results.id", ondelete="CASCADE"),
+                                                 nullable=False, index=True)
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    word_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    language: Mapped[str] = mapped_column(String(16), nullable=False)
+    probability: Mapped[float | None] = mapped_column(Float)
+    label: Mapped[str] = mapped_column(String(20), nullable=False)
+    excluded_reason: Mapped[str | None] = mapped_column(String(40))
+
+    __table_args__ = (
+        UniqueConstraint("result_id", "seq", name="uq_ai_window_result_seq"),
+        CheckConstraint("start_offset >= 0 AND end_offset > start_offset", name="offsets_valid"),
+        CheckConstraint("label in ('ai_consistent','inconclusive','not_flagged','excluded')", name="label_valid"),
+        CheckConstraint("(label = 'excluded') = (probability IS NULL)", name="probability_iff_analyzed"),
+        CheckConstraint("probability IS NULL OR (probability >= 0 AND probability <= 1)", name="probability_range"),
+    )

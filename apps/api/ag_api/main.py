@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .routers import admin, auth, documents, jobs, me, repositories, similarity, system, teaching
+from .routers import admin, ai_writing, auth, documents, jobs, me, repositories, similarity, system, teaching
 
 log = logging.getLogger("academicguard.api")
 API_PREFIX = "/api/v1"
@@ -37,8 +37,8 @@ def create_app() -> FastAPI:
         description=(
             "Phase 1 core API: authentication, institutions, classrooms, pseudonymous students, assignments, "
             "document ingestion (PDF, DOCX, TXT, RTF, pasted text), extraction layers and job status. "
-            "AI-writing and similarity engines are NOT available in this build; their endpoints report "
-            "MODEL_UNAVAILABLE / NOT_IMPLEMENTED and never return scores."),
+            "Phase 2 similarity engine. Phase 3 AI-writing analysis: probabilistic indications from validated "
+            "models only; otherwise explicit statuses (model_unavailable, insufficient_data, ...) without scores."),
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
@@ -94,7 +94,7 @@ def create_app() -> FastAPI:
         return _error(500, "INTERNAL_ERROR", "An internal error occurred", request)
 
     for r in (auth.router, me.router, admin.router, teaching.router, documents.router, jobs.router, system.router,
-              repositories.router, similarity.router):
+              repositories.router, similarity.router, ai_writing.router):
         app.include_router(r, prefix=API_PREFIX)
 
     @app.get("/health", include_in_schema=False)

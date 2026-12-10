@@ -4,7 +4,7 @@
 |-------|-------|--------|
 | 1 | Architecture, backend, core infrastructure, minimal frontend | **Complete** (2026-12-07). See docs/PHASE_1_HANDOFF.md |
 | 2 | Advanced plagiarism and document similarity engine | **Complete** (2026-12-10). See docs/PHASE_2_HANDOFF.md |
-| 3 | AI-writing detection: datasets, models, evaluation (proposed) | Not started |
+| 3 | AI-writing detection: datasets, models, evaluation | **Complete as an engine; no model validated** (2026-12-10). See docs/PHASE_3_HANDOFF.md |
 | 4 | Teacher dashboards and interactive reports (proposed) | Not started. A Phase 4 prompt was received before Phase 1 existed; it was set aside because its backend prerequisites did not exist |
 | 5 | Hardening and deployment (proposed) | Not started |
 

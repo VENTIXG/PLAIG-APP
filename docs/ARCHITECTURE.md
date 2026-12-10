@@ -34,8 +34,8 @@ This design was proposed independently for this project (see RESEARCH.md §4).
 | Contracts | `packages/shared/ag_contracts` | Engine status codes and the future result data contracts shared by all engines. |
 | Document processing | `services/document_processing/ag_docproc` | Type sniffing and validation, archive inspection, PDF/DOCX/TXT/RTF extractors, OCR adapter, block classification, structure analysis, qualifying-text policy, process sandbox. No DB access. |
 | Language | `services/language/ag_language` | Normalization profiles with offset mapping, tokenization, sentence segmentation and language identification for Greek/English. Pure Python, no models. |
-| Similarity / AI detection / Integrity / Reporting | `services/*` | Phase 1 only reports status (`NOT_IMPLEMENTED` / `MODEL_UNAVAILABLE`). These are placeholders for phases 2–4. |
-| ML | `ml/` | Empty structure for datasets, training, evaluation, inference and model artifacts (later phases). |
+| Similarity / AI detection / Integrity / Reporting | `services/*` | Similarity and integrity: Phase 2. AI detection (`ag_ai_detection`): Phase 3 engine — features, windows, model runtime, `analyze` (AI_DETECTION.md); runs only validated models. Reporting: Phase 4. |
+| ML | `ml/` | Dataset manifests, data/training/evaluation pipeline, pre-registered criteria, reports, packaged artefacts (Phase 3, ml/README.md). |
 
 Dependency rule: `services/*` depend on nothing in `apps/` or `ag_core`. `ag_core` depends on
 `services/*`, and `apps/*` depend on `ag_core`. Document processing and language code can be

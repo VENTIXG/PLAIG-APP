@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     ai_min_qualifying_words: int = 300
     ai_max_qualifying_words: int = 30_000
     ai_qualifying_languages: str = "en,el"
+    # AI-writing models (Phase 3): registry artifact_uri values are file names inside this directory
+    ai_model_dir: str = "ml/artifacts"
 
     # privacy
     default_retention_days: int | None = None  # None = keep until deleted by an authorised user

@@ -1,0 +1,41 @@
+{
+  "id": "criteria-aidetect-1",
+  "written_before_test_evaluation": true,
+  "written_at": "2026-12-10",
+  "purpose": "Pre-registered conditions under which a model of family aidetect-1 may be registered as 'validated' for a language. They were fixed BEFORE the held-out test sets were scored and must not be changed afterwards for the same model version.",
+  "unit_of_analysis": "window (win-1: consecutive sentences, 100-300 words; evaluation windows >= 100 words unless a length breakdown says otherwise)",
+  "operating_point": {
+    "ai_threshold_rule": "smallest calibrated-probability threshold at which the false-positive rate on VALIDATION human windows is <= 0.01, and never below 0.80",
+    "low_threshold": 0.2,
+    "window_labels": {
+      "ai_consistent": "p >= ai_threshold",
+      "inconclusive": "low_threshold <= p < ai_threshold",
+      "not_flagged": "p < low_threshold"
+    }
+  },
+  "requirements_per_language": {
+    "min_human_test_windows": 1000,
+    "min_ai_test_windows": 1000,
+    "in_distribution_test": {
+      "false_positive_rate_max": 0.01,
+      "false_positive_rate_wilson95_upper_max": 0.02,
+      "roc_auc_min": 0.9,
+      "expected_calibration_error_max": 0.05
+    },
+    "out_of_distribution_human_test": {
+      "description": "human windows from domains and sources absent from training (MAGE OOD human sets for English)",
+      "false_positive_rate_max": 0.05
+    },
+    "pseudo_document_test": {
+      "description": "held-out human texts of one domain concatenated into documents of >= 300 words; a document counts as a false positive if the engine reports any ai_consistent window",
+      "document_false_positive_rate_max": 0.05
+    }
+  },
+  "reporting_without_gating": [
+    "precision, recall, F1, accuracy, false-negative rate at the operating point",
+    "PR-AUC, Brier score",
+    "breakdowns by dataset, domain, generator, length bucket",
+    "detection rates on ai_paraphrased and human_text_ai_paraphrased, reported separately and never merged into the ai_generated metrics"
+  ],
+  "consequence": "If any requirement fails for a language, the model is NOT registered as validated for that language and the engine reports model_unavailable / insufficient_data for it. The failure is documented; thresholds are not relaxed for the same version."
+}

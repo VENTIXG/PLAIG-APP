@@ -1,0 +1,64 @@
+{
+  "caps": {
+    "eval_only": null,
+    "test": null,
+    "train": 4000,
+    "validation": 800
+  },
+  "datasets": {
+    "hc3-en": "4d0ff18143b5a7e1b1e79beb540c04549d1e59d3",
+    "mage-en": "342663f0a2b775455c023f5d36a1341ff0ec5402"
+  },
+  "dropped": {
+    "duplicate_cross_split_leakage": 1508,
+    "duplicate_same_split": 5808,
+    "empty": 18,
+    "language_mismatch": 270,
+    "no_window_of_min_length": 40971,
+    "sampling_cap": 325906
+  },
+  "language": "en",
+  "min_train_words": 50,
+  "records_in": {
+    "hc3-en/test/ai_generated": 4061,
+    "hc3-en/test/human": 8765,
+    "hc3-en/train/ai_generated": 18737,
+    "hc3-en/train/human": 40922,
+    "hc3-en/validation/ai_generated": 4105,
+    "hc3-en/validation/human": 8859,
+    "mage-en/eval_only/ai_generated": 800,
+    "mage-en/eval_only/ai_paraphrased": 800,
+    "mage-en/eval_only/human": 1524,
+    "mage-en/eval_only/human_text_ai_paraphrased": 800,
+    "mage-en/test/ai_generated": 28078,
+    "mage-en/test/human": 28741,
+    "mage-en/train/ai_generated": 225753,
+    "mage-en/train/human": 93318,
+    "mage-en/validation/ai_generated": 27993,
+    "mage-en/validation/human": 28799
+  },
+  "window_config": {
+    "max_words": 300,
+    "min_words": 100,
+    "target_words": 200,
+    "version": "win-1"
+  },
+  "windows_out": {
+    "hc3-en/test/ai_generated": 3966,
+    "hc3-en/test/human": 5719,
+    "hc3-en/train/ai_generated": 10998,
+    "hc3-en/train/human": 7136,
+    "hc3-en/validation/ai_generated": 2335,
+    "hc3-en/validation/human": 1527,
+    "mage-en/eval_only/ai_generated": 917,
+    "mage-en/eval_only/ai_paraphrased": 1023,
+    "mage-en/eval_only/human": 1001,
+    "mage-en/eval_only/human_text_ai_paraphrased": 1105,
+    "mage-en/test/ai_generated": 31678,
+    "mage-en/test/human": 29222,
+    "mage-en/train/ai_generated": 45065,
+    "mage-en/train/human": 40255,
+    "mage-en/validation/ai_generated": 9064,
+    "mage-en/validation/human": 8099
+  }
+}

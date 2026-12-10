@@ -18,7 +18,7 @@ open-ended metadata, named constraints (`uq_*`, `fk_*`, `ix_*`, `ck_*`). Deletin
 cascades to every derived row (`ON DELETE CASCADE`); actor references use `SET NULL` so audit
 history survives user deletion.
 
-## 1. Tables (43: 28 from Phase 1, 15 from Phase 2)
+## 1. Tables (45: 28 from Phase 1, 15 from Phase 2, 2 from Phase 3)
 
 ### Identity and tenancy
 | Table | Key columns | Notes |
@@ -87,6 +87,16 @@ history survives user deletion.
 | `integrity_inspections` | document_version_id, inspector_version, confusables_version, coverage, flag_count, requested_by_user_id | |
 | `integrity_flags` | inspection_id, code, severity (`info`/`review`), start/end offset, count, evidence, explanation, legitimate_explanations | These are review indicators, never findings of misconduct. `evidence` holds code points, counts and offsets, not text excerpts. |
 
+### AI-writing analysis (Phase 3, see AI_DETECTION.md)
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `ai_writing_results` | document_version_id (CASCADE), institution_id, job_id, analysis_run_id, model_id, status, reason_code, engine_version, language, qualifying_words, analyzed_words, model_info, summary, explanation, limitations, error_code | CHECK: `summary` is NULL unless status is `available`/`inconclusive`. Separate from similarity tables. |
+| `ai_window_predictions` | result_id (CASCADE), document_version_id (CASCADE), seq, start_offset, end_offset, word_count, language, probability, label, excluded_reason | Layer-B offsets. CHECK: probability is NULL exactly when `label = 'excluded'`; 0 ≤ probability ≤ 1. |
+
+Migration `0003` adds both tables; no existing table changes (`analysis_jobs.job_type` gains the value
+`AI_WRITING_ANALYSIS`, a free string). `model_registry_entries` (Phase 1) holds the models
+(task `ai_writing_detection`).
+
 ### Governance
 | Table | Key columns | Notes |
 |-------|-------------|-------|
@@ -139,6 +149,9 @@ marked stale with `repository_deleted`.
 
 **Stale reason.** A run that is already stale keeps its first reason.
 
+**Phase 3 addition.** `ai_writing_results` and `ai_window_predictions` cascade from `document_versions`
+(tested: `tests/integration/test_ai_writing.py::test_deleting_document_deletes_ai_results`).
+
 ## 4. Planned tables for later phases (migration paths)
 
 The Phase 2 rows of the original plan (`source_documents`/`source_fingerprints`, `similarity_matches`,
@@ -151,8 +164,8 @@ restructuring. Spans always use original offsets into `document_texts.raw_text`,
 
 | Future table | Phase | References | Columns (proposed) |
 |--------------|-------|------------|--------------------|
-| `ai_window_predictions` | 3 | analysis_runs, document_versions | run_id, version_id, window_seq, start_offset, end_offset, sentence_seq_from/to, score, model_id, calibration_version |
-| `ai_sentence_classifications` | 3 | analysis_runs, document_sentences | run_id, sentence_id, label, score, aggregated_from (window ids), threshold_version |
+| ~~`ai_window_predictions`~~ | 3 | — | **Implemented** in Phase 3 (§1), keyed to `ai_writing_results` instead of `analysis_runs`. |
+| `ai_sentence_classifications` | later (not in Phase 3: window-level only) | analysis_runs, document_sentences | run_id, sentence_id, label, score, aggregated_from (window ids), threshold_version |
 | `embeddings` (documents) | 3+ | document_blocks / sentences | owner type + id, model_id, dimension, `vector` (pgvector, enabled by a migration with `CREATE EXTENSION vector`). The source side exists as `source_embeddings` (empty). |
 | `report_exclusions` | 4 | analysis_runs, users | excluded span or match id, reason, actor, created_at (never mutates engine output) |
 | `teacher_reviews` | 4 | analysis_runs / documents, users | decision, notes, reviewed_at; audit-logged |

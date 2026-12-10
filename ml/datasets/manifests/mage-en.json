@@ -1,0 +1,55 @@
+{
+  "id": "mage-en",
+  "name": "MAGE: Machine-generated Text Detection in the Wild (DeepfakeTextDetect)",
+  "source": "https://huggingface.co/datasets/yaful/MAGE",
+  "revision": "342663f0a2b775455c023f5d36a1341ff0ec5402",
+  "files": [
+    {
+      "path": "train.csv",
+      "local": "mage_train.csv",
+      "sha256": "07b95008964d6be412aa764aa1e515d652c345305cebc522a7612c6015ba373a"
+    },
+    {
+      "path": "valid.csv",
+      "local": "mage_valid.csv",
+      "sha256": "005e200957a4da551c8ac37079f43811db9c32f5141e3bdabb1caa257588691f"
+    },
+    {
+      "path": "test.csv",
+      "local": "mage_test.csv",
+      "sha256": "dcb8a8a8de1459d382ac2da5e0f1c39452e8bc47d186d7393f3ed4308f762ac7"
+    },
+    {
+      "path": "test_ood_set_gpt.csv",
+      "local": "mage_ood_gpt.csv",
+      "sha256": "b9fe1faaa45fbbad446f527da12d42e3e9e3bbd207f7ea054e81ec8e922016d2"
+    },
+    {
+      "path": "test_ood_set_gpt_para.csv",
+      "local": "mage_ood_gpt_para.csv",
+      "sha256": "a587909d155447ea2768cbd8f695a7febb65cdd7414da5c3b5ff6d6397463725"
+    }
+  ],
+  "license": "Apache-2.0 as stated on the dataset card. Human texts originate from public datasets (CMV, Yelp, XSum, TLDR, ELI5, WritingPrompts, ROCStories, HellaSwag, SQuAD, SciGen; OOD: CNN/DailyMail, DialogSum, IMDb, PubMed) whose own licences also apply.",
+  "permitted_use_assessment": "Research and evaluation use; redistribution of raw texts is not done by this project.",
+  "languages": [
+    "en"
+  ],
+  "paper": "Li et al. 2024, arXiv:2305.13242",
+  "collection": "Human texts from 10 domains; machine texts from 27 models (OpenAI GPT-3/3.5 family, LLaMA, GLM-130B, FLAN-T5, OPT, T0, BLOOM, GPT-J, GPT-NeoX) under continuation / topical / specified prompting. OOD sets: 4 unseen domains with GPT-4 texts, and versions paraphrased by the authors.",
+  "categories": {
+    "human": "src '*_human' (label 1)",
+    "ai_generated": "src '*_machine_*' and '*_gpt4' (label 0)",
+    "ai_paraphrased": "src '*_gpt4_para'",
+    "human_text_ai_paraphrased": "src '*_human_para' (label 0 in the dataset)"
+  },
+  "label_definitions": "CAUTION: in MAGE label 1 = HUMAN and label 0 = MACHINE (verified on the data: every '*_human' row has label 1). The pipeline maps to its own explicit labels by the src field.",
+  "split_policy": "Author-provided train/valid/test splits; the OOD files are used for testing only. Exact duplicates (canonical text) across splits are removed from validation/test.",
+  "known_limitations": [
+    "Many generators are older or small models; current assistant-style models are under-represented.",
+    "No prompt or source-document grouping is available, so near-duplicate leakage between author splits cannot be fully excluded.",
+    "Texts are short (median ~115 words in test).",
+    "Paraphrase sets cover only GPT-4 texts and human texts paraphrased by a model; no human-paraphrased AI text."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/fetch.py; files are verified against sha256."
+}

@@ -1,0 +1,33 @@
+{
+  "id": "hc3-en",
+  "name": "Human ChatGPT Comparison Corpus (HC3), English",
+  "source": "https://huggingface.co/datasets/Hello-SimpleAI/HC3",
+  "revision": "4d0ff18143b5a7e1b1e79beb540c04549d1e59d3",
+  "files": [
+    {
+      "path": "all.jsonl",
+      "local": "hc3_all.jsonl",
+      "sha256": "ee231f82283d754050a4dc58ecf9331afaf5daea7283c6da0b096ed0fb2774cf"
+    }
+  ],
+  "license": "CC-BY-SA-4.0 as stated on the dataset card; the card adds that where a source dataset has a stricter licence, that licence applies (see the project's 'dataset copyright' section, not re-read here).",
+  "permitted_use_assessment": "Research and evaluation use with attribution; derived artefacts (model weights trained on it) may carry share-alike obligations — needs legal review before distribution.",
+  "languages": [
+    "en"
+  ],
+  "paper": "Guo et al. 2023, arXiv:2301.07597",
+  "collection": "Questions from public QA datasets (domains: reddit_eli5, open_qa, wiki_csai, medicine, finance) with human answers from those datasets and ChatGPT answers collected by the authors (Dec 2022–Jan 2023).",
+  "categories": {
+    "human": "human_answers",
+    "ai_generated": "chatgpt_answers (ChatGPT, early 2023)"
+  },
+  "label_definitions": "human = answer taken from the source QA dataset; ai_generated = answer produced by ChatGPT for the same question. No AI-assisted or paraphrased category.",
+  "split_policy": "Grouped by question: sha256(question) mod 100 < 70 train, < 85 validation, else test. Human and ChatGPT answers to one question are always in the same split.",
+  "known_limitations": [
+    "Answer pairs share a question but differ systematically in length and register (ChatGPT answers are longer and more formal).",
+    "Human answers include Reddit text with informal style and tokenisation artefacts (spaces before punctuation) — neutralised by feature canonicalisation.",
+    "Single generator (ChatGPT, early 2023); does not represent current models.",
+    "Human answers from the source datasets may themselves be edited, quoted or copied."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/fetch.py; files are verified against sha256."
+}

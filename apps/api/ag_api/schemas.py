@@ -390,6 +390,7 @@ class AnalysesOut(BaseModel):
     engines: list[EngineStatusOut]
     runs: list[AnalysisRunOut]
     similarity_run_ids: list[uuid.UUID] = []
+    ai_writing_result_ids: list[uuid.UUID] = []
 
 
 class AnalysisRequest(BaseModel):
@@ -622,3 +623,45 @@ class SearchOut(BaseModel):
     offset: int
     ranking: str
     mode: str
+
+
+# ----------------------------------------------------------------------------- AI-writing (Phase 3)
+
+
+class AiWindowOut(ORM):
+    seq: int
+    start_offset: int
+    end_offset: int
+    word_count: int
+    language: str
+    probability: float | None = Field(description="Calibrated probability of the model's AI-generated training "
+                                                   "class; null for excluded windows")
+    label: Literal["ai_consistent", "inconclusive", "not_flagged", "excluded"]
+    excluded_reason: str | None
+    text: str | None = None  # the window's layer-B text, only when include_text=true
+
+
+class AiWritingResultOut(BaseModel):
+    id: uuid.UUID
+    document_version_id: uuid.UUID
+    job_id: uuid.UUID | None
+    analysis_run_id: uuid.UUID | None
+    status: Literal["queued", "running", "available", "inconclusive", "unsupported_language", "text_too_short",
+                    "insufficient_data", "model_unavailable", "failed", "cancelled"]
+    reason_code: str | None
+    engine_version: str
+    language: str | None
+    qualifying_words: int | None
+    analyzed_words: int | None
+    model: list[dict[str, Any]] | None
+    summary: dict[str, Any] | None = Field(description="Only for status available / inconclusive")
+    explanation: str | None
+    limitations: list[str]
+    error_code: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    windows: list[AiWindowOut] | None = None
+
+
+class AiWritingResultList(BaseModel):
+    items: list[AiWritingResultOut]

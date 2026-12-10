@@ -1,0 +1,28 @@
+{
+  "id": "el-legal-human",
+  "name": "Greek Legal Code (subject config, test split)",
+  "source": "https://huggingface.co/datasets/AI-team-UoA/greek_legal_code",
+  "revision": "de0fdb34424f07d1ac6f0ede23ee0ed44bd9f5d1",
+  "files": [
+    {
+      "path": "subject/test-00000-of-00001.parquet",
+      "local": "el_legal_test.parquet",
+      "sha256": "e9564a115a2bf021d764a459187ca3c3e754cbd0e62b6137b7336b8bc5b8b8d0"
+    }
+  ],
+  "license": "CC-BY-4.0 as stated on the dataset card.",
+  "permitted_use_assessment": "Use with attribution.",
+  "languages": [
+    "el"
+  ],
+  "collection": "Greek legislation (Permanent Greek Legislation Code), human-drafted legal text predating LLMs.",
+  "categories": {
+    "human": "all rows"
+  },
+  "label_definitions": "human = official legal text.",
+  "split_policy": "Greek feasibility experiment only (see docs/AI_DETECTION_EVALUATION.md).",
+  "known_limitations": [
+    "Legal register only; formal and formulaic; not student writing."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/fetch.py; files are verified against sha256."
+}

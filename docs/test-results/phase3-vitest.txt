@@ -1,0 +1,12 @@
+$ npm run typecheck
+> @academicguard/web@0.1.0 typecheck
+> tsc --noEmit
+
+$ npm test
+
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  10:19:40
+   Duration  528ms (environment 93%, import 2%, transform 2%, tests 2%, worker 1%)
+

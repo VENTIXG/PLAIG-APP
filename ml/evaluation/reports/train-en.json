@@ -1,0 +1,42 @@
+{
+  "C": 8.0,
+  "C_grid": [
+    0.5,
+    2.0,
+    8.0
+  ],
+  "calibration": {
+    "a": 1.1538507668598297,
+    "b": 0.2539161559232267
+  },
+  "class_weight": "balanced",
+  "criteria": "criteria-aidetect-1",
+  "datasets": [
+    "hc3-en",
+    "mage-en"
+  ],
+  "numpy": "2.5.5",
+  "python": "3.12.3",
+  "seed": 20261210,
+  "sklearn": "1.10.0",
+  "solver": "liblinear",
+  "threshold_rule": "smallest calibrated-probability threshold at which the false-positive rate on VALIDATION human windows is <= 0.01, and never below 0.80",
+  "thresholds": {
+    "ai": 0.8886678181842359,
+    "low": 0.2
+  },
+  "train_windows": {
+    "ai_generated": 56063,
+    "human": 47391
+  },
+  "validation_human_windows_ge100": 7590,
+  "validation_log_loss_by_C": {
+    "0.5": 0.39889,
+    "2.0": 0.3425,
+    "8.0": 0.30693
+  },
+  "validation_windows": {
+    "ai_generated": 11399,
+    "human": 9626
+  }
+}

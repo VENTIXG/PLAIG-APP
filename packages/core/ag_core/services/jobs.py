@@ -354,6 +354,9 @@ def run_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcome:
     if job_type == JobType.SIMILARITY_ANALYSIS:
         from .similarity import run_similarity_job
         return run_similarity_job(job_id, worker_id)
+    if job_type == JobType.AI_WRITING_ANALYSIS:
+        from .ai_writing import run_ai_writing_job
+        return run_ai_writing_job(job_id, worker_id)
     return JobOutcome("MISSING")
 
 
@@ -585,6 +588,13 @@ def _sync_dependents(db: Session, job: AnalysisJob, status: str) -> None:
             if run.status in ("QUEUED", "RUNNING"):
                 run.status = status
                 run.error_code = job.error_code
+    elif job.job_type == JobType.AI_WRITING_ANALYSIS:
+        from ..models import AiWritingResult
+        for row in db.execute(select(AiWritingResult).where(AiWritingResult.job_id == job.id)).scalars():
+            if row.status in ("queued", "running"):
+                row.status = "cancelled" if status == JobStatus.CANCELLED else "failed"
+                row.error_code = job.error_code
+                row.summary = None
     elif job.job_type == JobType.SOURCE_INDEXING:
         from ..models import IndexingStatus, SourceVersion
         from .indexing import source_version_id_of
@@ -601,6 +611,12 @@ def _requeue_dependents(db: Session, job: AnalysisJob) -> None:
         for run in db.execute(select(SimilarityRun).where(SimilarityRun.job_id == job.id)).scalars():
             run.status = "QUEUED"
             run.error_code = None
+    elif job.job_type == JobType.AI_WRITING_ANALYSIS:
+        from ..models import AiWritingResult
+        for row in db.execute(select(AiWritingResult).where(AiWritingResult.job_id == job.id)).scalars():
+            if row.status in ("failed", "cancelled", "running"):
+                row.status = "queued"
+                row.error_code = None
     elif job.job_type == JobType.SOURCE_INDEXING:
         from ..models import IndexingStatus, SourceVersion
         from .indexing import source_version_id_of

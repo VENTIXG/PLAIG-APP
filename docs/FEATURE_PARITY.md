@@ -14,10 +14,11 @@ something outside the repository (a model, a licence, network access, legal revi
 follow the five-phase plan (1 foundation · 2 similarity · 3 AI-writing · 4 reports and UI · 5
 hardening and deployment).
 
-| Capability | Status after Phase 2 | What exists now | API status when unavailable | Planned |
+| Capability | Status after Phase 3 | What exists now | API status when unavailable | Planned |
 |------------|----------------------|-----------------|-----------------------------|---------|
-| AI-generated text detection | **Unavailable** | Qualifying-text policy, sentence spans, model registry with a validation gate | `AI_MODEL_UNAVAILABLE` | 3 |
-| AI-paraphrased text detection | **Unavailable** | Same foundation as above | `AI_MODEL_UNAVAILABLE` | 3 |
+| AI-generated text detection | **Unavailable — no validated model** (Phase 3) | Complete engine (windows, calibrated linear model runtime, six result statuses, job, API, storage, UI panel), reproducible data/training/evaluation pipeline and a registry gate. The English model trained in Phase 3 failed one pre-registered criterion (OOD human FPR 7.26 % > 5 %); Greek has insufficient public data (AI_DETECTION_EVALUATION.md) | `AI_MODEL_UNAVAILABLE`; per document `model_unavailable` / `insufficient_data` | new model version with new data |
+| AI-paraphrased text detection | **Unavailable** | Measured only as an evaluation category (24.7 % of model-paraphrased AI windows flagged by the non-validated English model); no dedicated model | `AI_MODEL_UNAVAILABLE` | later |
+| AI-assisted (edited) writing, generator attribution | **Unavailable** | Not modelled; no labelled data | – | later |
 | Plagiarism / similarity detection against **indexed** sources | **Implemented** | Repositories, sandboxed source ingestion, rolling-hash + robust winnowing index, verified exact matching with maximal extension, Smith–Waterman approximate matching, MinHash/LSH candidates, union scoring, attribution with alternates, reversible filters, report revisions (SIMILARITY_ENGINE.md) | – | – |
 | Coverage beyond the installation's own repositories | **Unavailable** | Coverage is exactly the indexed sources listed in each run; no global corpus | each run's `coverage` record | – |
 | Internet source matching | **Unavailable / blocked** | Provider interface and status only; no search adapter (needs a licensed provider, credentials, legal review and opt-in external transmission); SSRF-safe single-URL ingestion exists but is disabled by default | `INTERNET_SEARCH_NOT_CONFIGURED`, `URL_INGESTION_DISABLED` | later, after review |

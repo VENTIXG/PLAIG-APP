@@ -1,0 +1,28 @@
+{
+  "id": "el-wikipedia-human",
+  "name": "Wikipedia (Greek), 20231101 snapshot, shard 3 of 3",
+  "source": "https://huggingface.co/datasets/wikimedia/wikipedia",
+  "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+  "files": [
+    {
+      "path": "20231101.el/train-00002-of-00003.parquet",
+      "local": "el_wikipedia_20231101_shard2.parquet",
+      "sha256": "691862a68967f686155d3b8682b0c86b27e0292f5664b33bd6e873fb83e2b81c"
+    }
+  ],
+  "license": "CC-BY-SA-3.0 and GFDL (dataset card tags).",
+  "permitted_use_assessment": "Use with attribution and share-alike.",
+  "languages": [
+    "el"
+  ],
+  "collection": "Article text of Greek Wikipedia as of 2023-11-01.",
+  "categories": {
+    "human": "all rows"
+  },
+  "label_definitions": "human (presumed): collaboratively written encyclopedia text; a snapshot from late 2023 may contain a small, unknown share of machine-assisted edits.",
+  "split_policy": "Greek feasibility experiment only.",
+  "known_limitations": [
+    "Encyclopedic register; presumed-human label is not verified per article."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/fetch.py; files are verified against sha256."
+}
