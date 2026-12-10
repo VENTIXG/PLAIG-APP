@@ -9,7 +9,7 @@ from ag_core.db import session_scope
 from ag_core.dispatch import dispatch_job
 from ag_core.queue import celery_app
 from ag_core.services import documents as document_service
-from ag_core.services.jobs import recover_stale_jobs, run_processing_job
+from ag_core.services.jobs import recover_stale_jobs, run_job
 from celery.signals import worker_ready
 
 log = logging.getLogger("academicguard.worker")
@@ -21,10 +21,12 @@ RETRY_BACKOFF_SECONDS = 30
 def process_document(self, job_id: str) -> str:
     # The lease owner is the Celery task id: a redelivery of the same message (after a worker
     # crash) carries the same id and may take over immediately.
-    outcome = run_processing_job(uuid.UUID(job_id), worker_id=f"celery:{self.request.id}")
+    outcome = run_job(uuid.UUID(job_id), worker_id=f"celery:{self.request.id}")
     if outcome.status == "RETRY":
         # attempts are bounded by the job's max_attempts (stored in the database)
         dispatch_job(uuid.UUID(job_id), countdown=RETRY_BACKOFF_SECONDS)
+    for follow in outcome.followups:
+        dispatch_job(follow)
     return outcome.status
 
 

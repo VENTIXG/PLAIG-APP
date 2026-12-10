@@ -164,7 +164,7 @@ def _p(text: str, style: str | None = None, *, numbered: bool = False, runs: str
 
 
 def build_docx(path: Path, body_xml: str, *, footnotes_xml: str | None = None, extra_parts: dict | None = None,
-               rels_extra: str = "") -> Path:
+               rels_extra: str = "", background: str | None = None) -> Path:
     content_types = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -209,7 +209,8 @@ def build_docx(path: Path, body_xml: str, *, footnotes_xml: str | None = None, e
     )
     document = (
         f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {W_NS} {R_NS} {M_NS}>'
-        f"<w:body>{body_xml}<w:sectPr/></w:body></w:document>"
+        + (f'<w:background w:color="{background}"/>' if background else "")
+        + f"<w:body>{body_xml}<w:sectPr/></w:body></w:document>"
     )
     parts = {
         "[Content_Types].xml": content_types,
@@ -268,6 +269,25 @@ def build_rich_docx(path: Path) -> Path:
             'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
             'Target="https://example.org/source" TargetMode="External"/>')
     return build_docx(path, body, footnotes_xml=foot, rels_extra=link)
+
+
+def build_formatting_docx(path: Path, *, background: str | None = None) -> Path:
+    """Integrity-inspection fixture: white text with and without contrasting shading, tiny text,
+    hidden text, a Latin letter inside a Greek word and a zero-width space."""
+    body = "".join([
+        _p("Η ακαδημαϊκή ακεραιότητα είναι θεμελιώδης αξία της εκπαίδευσης."),
+        _p("", runs=(
+            '<w:r><w:t xml:space="preserve">Normal start </w:t></w:r>'
+            '<w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t xml:space="preserve">WHITE-INVISIBLE </w:t></w:r>'
+            '<w:r><w:rPr><w:color w:val="FFFFFF"/><w:shd w:val="clear" w:fill="000000"/></w:rPr>'
+            '<w:t xml:space="preserve">WHITE-ON-BLACK </w:t></w:r>'
+            '<w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:t xml:space="preserve">TINY-TEXT </w:t></w:r>'
+            '<w:r><w:rPr><w:vanish/></w:rPr><w:t xml:space="preserve">HIDDEN-TEXT </w:t></w:r>'
+            '<w:r><w:t xml:space="preserve">end.</w:t></w:r>'
+        )),
+        _p("Η γλώσσα εiναι ζωντανή και η λέξη pla\u200bgiarism είναι σπασμένη."),
+    ])
+    return build_docx(path, body, background=background)
 
 
 def build_simple_docx(path: Path, paragraphs: list[str]) -> Path:

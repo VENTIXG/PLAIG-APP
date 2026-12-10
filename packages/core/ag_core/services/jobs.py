@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
@@ -83,6 +83,7 @@ class _LeaseLost(Exception):
 class JobOutcome:
     status: str  # a JobStatus value, or "RETRY", "MISSING", "BUSY"
     error_code: str | None = None
+    followups: list[uuid.UUID] = field(default_factory=list)  # jobs to dispatch after this one
 
 
 # --------------------------------------------------------------------------- creation / control
@@ -148,9 +149,12 @@ def retry_job(db: Session, p: Principal, job_id: uuid.UUID) -> AnalysisJob:
     job.finished_at = None
     job.queued_at = utcnow()
     job.dispatched_at = None
-    version = db.get(DocumentVersion, job.document_version_id)
-    if version is not None:
-        version.processing_status = ProcessingStatus.PENDING
+    if job.job_type == JobType.DOCUMENT_PROCESSING:
+        version = db.get(DocumentVersion, job.document_version_id)
+        if version is not None:
+            version.processing_status = ProcessingStatus.PENDING
+    else:
+        _requeue_dependents(db, job)
     audit.record(db, "job.retry", actor_id=p.id, institution_id=job.institution_id, target_type="job",
                  target_id=job.id, details={"manual_retries": job.manual_retries})
     return job
@@ -161,6 +165,9 @@ def _finish_cancelled(db: Session, job: AnalysisJob) -> None:
     job.finished_at = utcnow()
     job.lease_owner = None
     job.current_stage = None
+    _sync_dependents(db, job, JobStatus.CANCELLED)
+    if job.job_type != JobType.DOCUMENT_PROCESSING:
+        return
     version = db.get(DocumentVersion, job.document_version_id)
     if version is not None and version.processing_status in (ProcessingStatus.PENDING, ProcessingStatus.PROCESSING):
         version.processing_status = ProcessingStatus.PENDING
@@ -176,30 +183,178 @@ def _lock(db: Session, job_id: uuid.UUID) -> AnalysisJob:
     return job
 
 
-def _begin_stage(job_id: uuid.UUID, seq: int, worker_id: str) -> None:
+def _begin_stage(job_id: uuid.UUID, seq: int, worker_id: str, stages: tuple[str, ...] = STAGES) -> None:
     with session_scope() as db:
         job = _lock(db, job_id)
         if job.lease_owner != worker_id or job.status != JobStatus.RUNNING:
             raise _LeaseLost()
         if job.cancel_requested:
             raise _Cancelled()
-        job.current_stage = STAGES[seq]
+        job.current_stage = stages[seq]
         job.heartbeat_at = utcnow()
 
 
-def _end_stage(db: Session, job: AnalysisJob, seq: int, started, detail: dict | None = None) -> None:
-    db.add(AnalysisJobStage(job_id=job.id, seq=seq, stage=STAGES[seq], status="completed", attempt=job.attempts,
+def _end_stage(db: Session, job: AnalysisJob, seq: int, started, detail: dict | None = None,
+               stages: tuple[str, ...] = STAGES, status: str = "completed") -> None:
+    db.add(AnalysisJobStage(job_id=job.id, seq=seq, stage=stages[seq], status=status, attempt=job.attempts,
                             started_at=started, finished_at=utcnow(), detail=detail))
     job.stages_completed = seq + 1
     job.heartbeat_at = utcnow()
 
 
-def _complete_stage(job_id: uuid.UUID, seq: int, worker_id: str, started, detail: dict | None = None) -> None:
+def _complete_stage(job_id: uuid.UUID, seq: int, worker_id: str, started, detail: dict | None = None,
+                    stages: tuple[str, ...] = STAGES, status: str = "completed") -> None:
     with session_scope() as db:
         job = _lock(db, job_id)
         if job.lease_owner != worker_id:
             raise _LeaseLost()
-        _end_stage(db, job, seq, started, detail)
+        _end_stage(db, job, seq, started, detail, stages, status)
+
+
+class StageRunner:
+    """Stage bookkeeping for job types other than document processing. Each stage is recorded
+    with its real status (completed | skipped | unavailable) and detail; progress is the number
+    of recorded stages."""
+
+    def __init__(self, job_id: uuid.UUID, worker_id: str, stages: tuple[str, ...]) -> None:
+        self.job_id = job_id
+        self.worker_id = worker_id
+        self.stages = stages
+        self.seq = 0
+        self._t0 = None
+
+    def begin(self, name: str) -> None:
+        if self.stages[self.seq] != name:
+            raise RuntimeError(f"stage order violated: expected {self.stages[self.seq]}, got {name}")
+        self._t0 = utcnow()
+        _begin_stage(self.job_id, self.seq, self.worker_id, self.stages)
+
+    def end(self, detail: dict | None = None, status: str = "completed") -> None:
+        _complete_stage(self.job_id, self.seq, self.worker_id, self._t0, detail, self.stages, status)
+        self.seq += 1
+
+    def begin_in(self, job: AnalysisJob, name: str) -> None:
+        """Start a stage inside the caller's transaction (the job row is already locked)."""
+        if self.stages[self.seq] != name:
+            raise RuntimeError(f"stage order violated: expected {self.stages[self.seq]}, got {name}")
+        self._t0 = utcnow()
+        job.current_stage = name
+        job.heartbeat_at = self._t0
+
+    def end_in(self, db: Session, job: AnalysisJob, detail: dict | None = None, status: str = "completed") -> None:
+        """Record the final stage inside the caller's (persisting) transaction."""
+        _end_stage(db, job, self.seq, self._t0, detail, self.stages, status)
+        self.seq += 1
+
+    def lock_for_persist(self, db: Session) -> AnalysisJob:
+        job = _lock(db, self.job_id)
+        if job.lease_owner != self.worker_id:
+            raise _LeaseLost()
+        if job.cancel_requested:
+            raise _Cancelled()
+        return job
+
+
+def claim_job(job_id: uuid.UUID, worker_id: str, job_type: str, first_stage: str) -> tuple[JobOutcome | None, dict]:
+    """Take the lease on a QUEUED/expired job of ``job_type``. Returns (outcome, ctx): an outcome
+    when the job must not run (terminal, missing, busy, cancelled), otherwise None and context."""
+    now = utcnow()
+    with session_scope() as db:
+        job = db.execute(select(AnalysisJob).where(AnalysisJob.id == job_id).with_for_update()).scalar_one_or_none()
+        if job is None or job.job_type != job_type:
+            return JobOutcome("MISSING"), {}
+        if job.status in TERMINAL_JOB_STATUSES:
+            return JobOutcome(job.status, job.error_code), {}
+        if job.cancel_requested:
+            _finish_cancelled(db, job)
+            return JobOutcome(JobStatus.CANCELLED), {}
+        if (job.status == JobStatus.RUNNING and job.lease_owner != worker_id and job.heartbeat_at is not None
+                and job.heartbeat_at > now - timedelta(seconds=job.timeout_seconds)):
+            return JobOutcome("BUSY"), {}
+        job.status = JobStatus.RUNNING
+        job.attempts += 1
+        job.started_at = job.started_at or now
+        job.lease_owner = worker_id
+        job.heartbeat_at = now
+        job.stages_completed = 0
+        job.current_stage = first_stage
+        job.error_code = None
+        job.error_detail = None
+        return None, {"version_id": job.document_version_id, "institution_id": job.institution_id,
+                      "requested_by": job.requested_by_user_id, "attempt": job.attempts,
+                      "idempotency_key": job.idempotency_key}
+
+
+def finish_job(db: Session, job: AnalysisJob, status: str, error_code: str | None = None,
+               error_detail: dict | None = None) -> JobOutcome:
+    job.status = status
+    job.error_code = error_code
+    job.error_detail = error_detail
+    job.finished_at = utcnow()
+    job.current_stage = None
+    job.lease_owner = None
+    return JobOutcome(status, error_code)
+
+
+def handle_job_exception(job_id: uuid.UUID, worker_id: str, exc: BaseException) -> JobOutcome:
+    """Shared failure handling for stage-based jobs (cancellation, lost lease, errors)."""
+    if isinstance(exc, _Cancelled):
+        with session_scope() as db:
+            try:
+                job = _lock(db, job_id)
+            except _Vanished:
+                return JobOutcome("MISSING")
+            _finish_cancelled(db, job)
+        return JobOutcome(JobStatus.CANCELLED)
+    if isinstance(exc, (_Vanished, _LeaseLost)):
+        return JobOutcome("MISSING")
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and getattr(exc, "job_error", False):
+        return _fail(job_id, worker_id, code, getattr(exc, "message", code), getattr(exc, "detail", None),
+                     retryable=bool(getattr(exc, "retryable", False)))
+    log.exception("job %s failed unexpectedly (%s)", job_id, type(exc).__name__)
+    return _fail(job_id, worker_id, "INTERNAL_ERROR", "unexpected processing error",
+                 {"exception": type(exc).__name__}, retryable=True)
+
+
+class JobError(Exception):
+    """A classified, content-free failure of a non-processing job."""
+
+    job_error = True
+
+    def __init__(self, code: str, message: str, detail: dict | None = None, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.detail = detail or {}
+        self.retryable = retryable
+
+
+def run_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcome:
+    """Execute any job type; follow-up jobs (e.g. indexing after a source file is processed) are
+    created by the runners and dispatched by the caller after commit."""
+    with session_scope() as db:
+        job_type = db.execute(select(AnalysisJob.job_type).where(AnalysisJob.id == job_id)).scalar_one_or_none()
+    if job_type is None:
+        return JobOutcome("MISSING")
+    if job_type == JobType.DOCUMENT_PROCESSING:
+        outcome = run_processing_job(job_id, worker_id)
+        from .indexing import after_processing, mark_processing_failed  # local import: avoids a module cycle
+        if outcome.status in (JobStatus.COMPLETED, JobStatus.PARTIAL):
+            outcome.followups = after_processing(job_id)
+        elif outcome.status == JobStatus.FAILED:
+            with session_scope() as db:
+                job = db.get(AnalysisJob, job_id)
+                if job is not None:
+                    mark_processing_failed(db, job.document_version_id, outcome.error_code)
+        return outcome
+    if job_type == JobType.SOURCE_INDEXING:
+        from .indexing import run_indexing_job
+        return run_indexing_job(job_id, worker_id)
+    if job_type == JobType.SIMILARITY_ANALYSIS:
+        from .similarity import run_similarity_job
+        return run_similarity_job(job_id, worker_id)
+    return JobOutcome("MISSING")
 
 
 def run_processing_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcome:
@@ -207,7 +362,7 @@ def run_processing_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcom
     now = utcnow()
     with session_scope() as db:
         job = db.execute(select(AnalysisJob).where(AnalysisJob.id == job_id).with_for_update()).scalar_one_or_none()
-        if job is None:
+        if job is None or job.job_type != JobType.DOCUMENT_PROCESSING:
             return JobOutcome("MISSING")
         if job.status in TERMINAL_JOB_STATUSES:
             return JobOutcome(job.status, job.error_code)
@@ -403,7 +558,8 @@ def _fail(job_id, worker_id, code: str, message: str, detail: dict | None, *, re
         job.error_detail = {"message": message, **(detail or {}), "retryable": retryable}
         job.lease_owner = None
         job.current_stage = None
-        version = db.get(DocumentVersion, job.document_version_id)
+        is_processing = job.job_type == JobType.DOCUMENT_PROCESSING
+        version = db.get(DocumentVersion, job.document_version_id) if is_processing else None
         if retryable and job.attempts < job.max_attempts and not job.cancel_requested:
             job.status = JobStatus.QUEUED
             job.dispatched_at = None
@@ -413,10 +569,44 @@ def _fail(job_id, worker_id, code: str, message: str, detail: dict | None, *, re
             return JobOutcome("RETRY", code)
         job.status = JobStatus.FAILED
         job.finished_at = utcnow()
+        _sync_dependents(db, job, JobStatus.FAILED)
         if version is not None:
             version.processing_status = ProcessingStatus.FAILED
         log.warning("job %s failed with %s", job_id, code)
         return JobOutcome(JobStatus.FAILED, code)
+
+
+def _sync_dependents(db: Session, job: AnalysisJob, status: str) -> None:
+    """Mirror a terminal failure/cancellation onto rows owned by the job (similarity runs,
+    source versions being indexed) so they never stay 'running' forever."""
+    if job.job_type == JobType.SIMILARITY_ANALYSIS:
+        from ..models import SimilarityRun
+        for run in db.execute(select(SimilarityRun).where(SimilarityRun.job_id == job.id)).scalars():
+            if run.status in ("QUEUED", "RUNNING"):
+                run.status = status
+                run.error_code = job.error_code
+    elif job.job_type == JobType.SOURCE_INDEXING:
+        from ..models import IndexingStatus, SourceVersion
+        for sv in db.execute(select(SourceVersion).where(
+                SourceVersion.document_version_id == job.document_version_id)).scalars():
+            if sv.indexing_status in (IndexingStatus.PENDING, IndexingStatus.INDEXING):
+                sv.indexing_status = IndexingStatus.FAILED if status == JobStatus.FAILED else IndexingStatus.PENDING
+                sv.indexing_error = job.error_code
+
+
+def _requeue_dependents(db: Session, job: AnalysisJob) -> None:
+    if job.job_type == JobType.SIMILARITY_ANALYSIS:
+        from ..models import SimilarityRun
+        for run in db.execute(select(SimilarityRun).where(SimilarityRun.job_id == job.id)).scalars():
+            run.status = "QUEUED"
+            run.error_code = None
+    elif job.job_type == JobType.SOURCE_INDEXING:
+        from ..models import IndexingStatus, SourceVersion
+        for sv in db.execute(select(SourceVersion).where(
+                SourceVersion.document_version_id == job.document_version_id)).scalars():
+            if sv.indexing_status == IndexingStatus.FAILED:
+                sv.indexing_status = IndexingStatus.PENDING
+                sv.indexing_error = None
 
 
 # --------------------------------------------------------------------------- recovery
@@ -436,7 +626,8 @@ def recover_stale_jobs(db: Session) -> dict[str, list[uuid.UUID]]:
             continue
         job.lease_owner = None
         job.current_stage = None
-        version = db.get(DocumentVersion, job.document_version_id)
+        version = (db.get(DocumentVersion, job.document_version_id)
+                   if job.job_type == JobType.DOCUMENT_PROCESSING else None)
         if job.cancel_requested:
             _finish_cancelled(db, job)
         elif job.attempts < job.max_attempts:
@@ -451,6 +642,7 @@ def recover_stale_jobs(db: Session) -> dict[str, list[uuid.UUID]]:
             job.error_code = "WORKER_LOST"
             job.error_detail = {"message": "worker stopped responding and retry limit was reached"}
             job.finished_at = now
+            _sync_dependents(db, job, JobStatus.FAILED)
             if version is not None:
                 version.processing_status = ProcessingStatus.FAILED
             failed.append(job.id)

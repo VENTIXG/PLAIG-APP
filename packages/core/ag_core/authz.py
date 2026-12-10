@@ -18,7 +18,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import Select, false, or_, select
+from sqlalchemy import Select, and_, exists, false, or_, select
 from sqlalchemy.orm import Session
 
 from .errors import Forbidden, NotFound
@@ -32,7 +32,13 @@ from .models import (
     DocumentVersion,
     InstitutionMembership,
     MembershipStatus,
+    RepositoryPermission,
+    RepositoryScope,
     RoleCode,
+    SimilarityMatch,
+    SimilarityRun,
+    Source,
+    SourceRepository,
     Student,
     User,
 )
@@ -199,3 +205,116 @@ def get_job(db: Session, p: Principal, job_id: uuid.UUID) -> AnalysisJob:
     except NotFound:
         raise NotFound("Job not found") from None
     return job
+
+
+# --------------------------------------------------------------------------- source repositories
+#
+# Access levels (docs/SECURITY.md §Repositories):
+# * access ("match"): see repository/source metadata and use its sources for matching —
+#   institution admins; any member for institution-scoped repositories; classroom members for
+#   classroom-scoped ones; the owner for owner-scoped ones; explicit grants (user or classroom).
+# * view passages: access AND (passage_visibility = 'full', or admin/owner, or a 'view' grant).
+# * manage (edit, add/delete sources, grants): institution admin, the repository owner, or the
+#   owner of the repository's classroom.
+# Repositories without an institution are never accessible.
+
+
+def _grant_exists(p: Principal, permission: str | None = None) -> object:
+    cond = [RepositoryPermission.repository_id == SourceRepository.id,
+            or_(RepositoryPermission.user_id == p.id, RepositoryPermission.classroom_id.in_(member_classroom_ids(p)))]
+    if permission:
+        cond.append(RepositoryPermission.permission == permission)
+    return exists().where(and_(*cond))
+
+
+def repository_scope(p: Principal) -> Select:
+    institutions = p.institutions()
+    if not institutions:
+        return select(SourceRepository).where(false())
+    return select(SourceRepository).where(
+        SourceRepository.institution_id.in_(institutions),
+        or_(
+            SourceRepository.institution_id.in_(p.admin_institutions() or [uuid.UUID(int=0)]),
+            SourceRepository.scope == RepositoryScope.INSTITUTION,
+            and_(SourceRepository.scope == RepositoryScope.CLASSROOM,
+                 SourceRepository.classroom_id.in_(member_classroom_ids(p))),
+            SourceRepository.owner_user_id == p.id,
+            _grant_exists(p),
+        ),
+    )
+
+
+def get_repository(db: Session, p: Principal, repository_id: uuid.UUID) -> SourceRepository:
+    r = db.execute(repository_scope(p).where(SourceRepository.id == repository_id)).scalar_one_or_none()
+    if r is None:
+        raise NotFound("Repository not found")
+    return r
+
+
+def can_manage_repository(db: Session, p: Principal, repo: SourceRepository) -> bool:
+    if repo.institution_id is None or not p.is_member(repo.institution_id):
+        return False
+    if p.is_institution_admin(repo.institution_id) or repo.owner_user_id == p.id:
+        return True
+    if repo.scope == RepositoryScope.CLASSROOM and repo.classroom_id is not None:
+        c = db.get(Classroom, repo.classroom_id)
+        return c is not None and classroom_role(db, p, c) == "owner"
+    return False
+
+
+def require_manage_repository(db: Session, p: Principal, repo: SourceRepository) -> None:
+    if not can_manage_repository(db, p, repo):
+        raise Forbidden("Only the repository owner or an institution admin can change this repository")
+
+
+def can_view_passages(db: Session, p: Principal, repo: SourceRepository) -> bool:
+    if repo.institution_id is None or not p.is_member(repo.institution_id):
+        return False
+    if can_manage_repository(db, p, repo):
+        return True
+    accessible = db.execute(repository_scope(p).where(SourceRepository.id == repo.id)).scalar_one_or_none()
+    if accessible is None:
+        return False
+    if repo.passage_visibility == "full":
+        return True
+    return bool(db.execute(select(_grant_exists(p, "view")).select_from(SourceRepository)
+                           .where(SourceRepository.id == repo.id)).scalar())
+
+
+def matchable_repository_ids(db: Session, p: Principal, institution_id: uuid.UUID) -> list[uuid.UUID]:
+    """Active repositories of one institution the principal may match against."""
+    return list(db.execute(repository_scope(p).with_only_columns(SourceRepository.id).where(
+        SourceRepository.institution_id == institution_id, SourceRepository.status == "active")).scalars())
+
+
+def get_source(db: Session, p: Principal, source_id: uuid.UUID) -> tuple[Source, SourceRepository]:
+    s = db.get(Source, source_id)
+    if s is None:
+        raise NotFound("Source not found")
+    try:
+        repo = get_repository(db, p, s.repository_id)
+    except NotFound:
+        raise NotFound("Source not found") from None
+    return s, repo
+
+
+def get_similarity_run(db: Session, p: Principal, run_id: uuid.UUID) -> SimilarityRun:
+    run = db.get(SimilarityRun, run_id)
+    if run is None:
+        raise NotFound("Similarity run not found")
+    version = db.get(DocumentVersion, run.document_version_id)
+    try:
+        if version is None:
+            raise NotFound()
+        get_document(db, p, version.document_id)
+    except NotFound:
+        raise NotFound("Similarity run not found") from None
+    return run
+
+
+def get_similarity_match(db: Session, p: Principal, run_id: uuid.UUID, match_id: uuid.UUID) -> SimilarityMatch:
+    run = get_similarity_run(db, p, run_id)
+    m = db.get(SimilarityMatch, match_id)
+    if m is None or m.run_id != run.id:
+        raise NotFound("Match not found")
+    return m

@@ -58,6 +58,9 @@ class _ParaWalker:
         self.len = 0
         self.hidden_spans: list[list[int]] = []
         self.white_spans: list[list[int]] = []
+        self.white_evidence: list[dict] = []  # rendering attributes of white-coloured runs
+        self.tiny_spans: list[list[int]] = []  # runs with font size < 2 pt
+        self.tiny_evidence: list[dict] = []
         self.hyperlinks: list[dict] = []
         self.math_chars = 0
         self.deleted_runs = 0
@@ -107,11 +110,25 @@ class _ParaWalker:
     def _run(self, r) -> None:
         rpr = r.find(_q(W, "rPr"))
         hidden = white = bold = italic = False
+        shading = highlight = None
+        size_half_points = None
         if rpr is not None:
             v = rpr.find(_q(W, "vanish"))
             hidden = v is not None and v.get(_q(W, "val"), "true") not in ("0", "false")
             c = rpr.find(_q(W, "color"))
             white = c is not None and (c.get(_q(W, "val")) or "").upper() in ("FFFFFF",)
+            shd = rpr.find(_q(W, "shd"))
+            if shd is not None:
+                shading = (shd.get(_q(W, "fill")) or "").upper()[:16] or None
+            hl = rpr.find(_q(W, "highlight"))
+            if hl is not None:
+                highlight = (hl.get(_q(W, "val")) or "")[:16] or None
+            sz = rpr.find(_q(W, "sz"))
+            if sz is not None:
+                try:
+                    size_half_points = int(sz.get(_q(W, "val")) or "")
+                except ValueError:
+                    size_half_points = None
             b = rpr.find(_q(W, "b"))
             bold = b is not None and b.get(_q(W, "val"), "true") not in ("0", "false")
             i = rpr.find(_q(W, "i"))
@@ -150,6 +167,11 @@ class _ParaWalker:
                 self.hidden_spans.append([start, end])
             if white:
                 self.white_spans.append([start, end])
+                self.white_evidence.append({"start": start, "end": end, "color": "FFFFFF",
+                                            "run_shading_fill": shading, "run_highlight": highlight})
+            if size_half_points is not None and size_half_points < 4:
+                self.tiny_spans.append([start, end])
+                self.tiny_evidence.append({"start": start, "end": end, "size_pt": size_half_points / 2})
             if bold:
                 self.bold_chars += end - start
             if italic:
@@ -167,6 +189,14 @@ class DocxExtractor:
 
     def __init__(self, archive_limits: ArchiveLimits | None = None) -> None:
         self.archive_limits = archive_limits or ArchiveLimits()
+
+    @staticmethod
+    def _background(document) -> dict | None:
+        """Document page background (w:background), needed to judge white-text visibility."""
+        bg = document.element.find(_q(W, "background"))
+        if bg is None:
+            return None
+        return {"color": (bg.get(_q(W, "color")) or "")[:16] or None}
 
     def extract(self, path: str, options: ExtractionOptions) -> ExtractionResult:
         report = inspect_ooxml(path, self.archive_limits)
@@ -252,6 +282,10 @@ class DocxExtractor:
                 md["hidden_text_spans"] = walker.hidden_spans
             if walker.white_spans:
                 md["white_text_spans"] = walker.white_spans
+                md["white_text_evidence"] = walker.white_evidence[:200]
+            if walker.tiny_spans:
+                md["tiny_text_spans"] = walker.tiny_spans
+                md["tiny_text_evidence"] = walker.tiny_evidence[:200]
             if walker.inserted_runs or walker.deleted_runs:
                 md["tracked_changes"] = {"insertions": walker.inserted_runs, "deletions": walker.deleted_runs}
             if walker.math_chars:
@@ -338,6 +372,7 @@ class DocxExtractor:
                 "revision": props.revision,
             },
             "pagination": "not_available_without_rendering",
+            "page_background": self._background(document),
         }
         status = ExtractionStatus.COMPLETE if asm.blocks else ExtractionStatus.NO_TEXT
         return ExtractionResult(DocumentFormat.DOCX, asm.text, asm.blocks, status, warnings=warnings,

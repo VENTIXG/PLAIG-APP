@@ -225,6 +225,8 @@ def _build(name: str, p: Path) -> None:
         b.build_image_only_pdf(p, ["Καλημέρα σε όλους"], extra_text_page=b.ENGLISH_PARAGRAPHS)
     elif name == "rich.docx":
         b.build_rich_docx(p)
+    elif name == "formatting.docx":
+        b.build_formatting_docx(p)
     elif name == "greek.rtf":
         b.build_rtf_greek(p)
     elif name == "english.txt":

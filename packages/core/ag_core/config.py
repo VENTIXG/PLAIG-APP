@@ -69,7 +69,24 @@ class Settings(BaseSettings):
 
     # privacy
     default_retention_days: int | None = None  # None = keep until deleted by an authorised user
-    external_transmission_enabled: bool = False  # nothing in Phase 1 transmits documents externally
+    external_transmission_enabled: bool = False  # documents are never sent to external services by default
+
+    # similarity engine (docs/FINGERPRINTING.md, docs/SCORING_POLICY.md). Engineering defaults,
+    # not values taken from any vendor: k-word shingles, winnowing window w, guarantee t = w + k - 1.
+    similarity_k: int = 5
+    similarity_w: int = 4
+    similarity_report_min_match_words: int = 8
+    similarity_max_candidates: int = 200
+    similarity_max_hash_df: int = 100  # a hash found in more indexed source versions is skipped as boilerplate
+    similarity_approximate_enabled: bool = True
+    similarity_max_comparison_documents: int = 500
+    similarity_lsh_enabled: bool = True
+    # source ingestion
+    source_url_ingestion_enabled: bool = False  # fetching public URLs as sources (operator opt-in)
+    academic_providers: str = ""  # comma-separated: openalex,crossref (metadata lookup; operator opt-in)
+    academic_provider_contact: str | None = None  # operator e-mail for polite API pools; never user data
+    openalex_api_key: SecretStr | None = None
+    internet_search_provider: str | None = None  # no adapter is implemented; see docs/SOURCE_PROVIDERS.md
 
     cors_origins: str = ""
     log_level: str = "INFO"
@@ -78,6 +95,10 @@ class Settings(BaseSettings):
     @classmethod
     def _strip(cls, v: str) -> str:
         return v.rstrip("/") or "/"
+
+    @property
+    def academic_provider_list(self) -> tuple[str, ...]:
+        return tuple(x.strip().lower() for x in self.academic_providers.split(",") if x.strip())
 
     @property
     def ai_languages(self) -> tuple[str, ...]:

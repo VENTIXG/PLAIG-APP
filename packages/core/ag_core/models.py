@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -26,7 +27,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -82,6 +83,38 @@ TERMINAL_JOB_STATUSES = {JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILE
 
 class JobType(StrEnum):
     DOCUMENT_PROCESSING = "DOCUMENT_PROCESSING"
+    SOURCE_INDEXING = "SOURCE_INDEXING"
+    SIMILARITY_ANALYSIS = "SIMILARITY_ANALYSIS"
+
+
+class DocumentPurpose(StrEnum):
+    SUBMISSION = "submission"  # a document under analysis (Phase 1 default)
+    SOURCE = "source"  # the stored file of a repository source; listed and authorised through its repository
+
+
+class RepositoryType(StrEnum):
+    TEACHER_REFERENCE = "teacher_reference"
+    PREVIOUS_SUBMISSIONS = "previous_submissions"
+    INSTITUTION_OWNED = "institution_owned"
+    OPEN_ACCESS_RESEARCH = "open_access_research"
+    PUBLIC_DOMAIN = "public_domain"
+    LICENSED_WEB = "licensed_web"
+
+
+class RepositoryScope(StrEnum):
+    INSTITUTION = "institution"  # every active member of the institution may match against it
+    CLASSROOM = "classroom"  # members of one classroom (plus explicit grants)
+    OWNER = "owner"  # the creating user (plus explicit grants)
+
+
+class IndexingStatus(StrEnum):
+    PENDING = "pending"
+    INDEXING = "indexing"
+    INDEXED = "indexed"
+    FAILED = "failed"
+    METADATA_ONLY = "metadata_only"  # no full text: never searchable or matchable
+    DUPLICATE = "duplicate"  # identical normalized text already indexed in the repository
+    NOT_INDEXABLE = "not_indexable"  # e.g. no extractable text, below k tokens
 
 
 class AnalysisEngine(StrEnum):
@@ -287,6 +320,8 @@ class Document(Base):
                                                            index=True)
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     source_type: Mapped[str] = mapped_column(String(20), nullable=False)  # upload | paste
+    purpose: Mapped[str] = mapped_column(String(20), nullable=False, default=DocumentPurpose.SUBMISSION,
+                                         server_default=DocumentPurpose.SUBMISSION)
     duplicate_of_document_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("documents.id", ondelete="SET NULL"))
     retention_until: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
@@ -297,7 +332,8 @@ class Document(Base):
         back_populates="document", order_by="DocumentVersion.version_number", cascade="all, delete-orphan",
         passive_deletes=True)
 
-    __table_args__ = (CheckConstraint("source_type in ('upload','paste')", name="source_type_valid"),)
+    __table_args__ = (CheckConstraint("source_type in ('upload','paste')", name="source_type_valid"),
+                      CheckConstraint("purpose in ('submission','source')", name="purpose_valid"))
 
 
 class DocumentVersion(Base):
@@ -525,16 +561,353 @@ class SourceRepository(Base):
                                                              index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     repository_type: Mapped[str] = mapped_column(String(40), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="inactive")
-    indexing_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    indexing_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = _ts()
+    # Phase 2
+    scope: Mapped[str] = mapped_column(String(20), nullable=False, default=RepositoryScope.INSTITUTION,
+                                       server_default=RepositoryScope.INSTITUTION)
+    classroom_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"),
+                                                           index=True)
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    passage_visibility: Mapped[str] = mapped_column(String(20), nullable=False, default="full",
+                                                    server_default="full")
+    retention_days: Mapped[int | None] = mapped_column(Integer)
+    source_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    indexed_source_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    indexing_status: Mapped[str] = mapped_column(String(20), nullable=False, default="idle", server_default="idle")
+    last_indexed_at: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+    updated_at: Mapped[datetime] = _ts()
 
     __table_args__ = (
         CheckConstraint(
-            "repository_type in ('institutional_submissions','reference_corpus','web','publications')",
-            name="type_valid"),
+            "repository_type in ('teacher_reference','previous_submissions','institution_owned',"
+            "'open_access_research','public_domain','licensed_web')", name="type_valid"),
+        CheckConstraint("scope in ('institution','classroom','owner')", name="scope_valid"),
+        CheckConstraint("scope <> 'classroom' OR classroom_id IS NOT NULL", name="classroom_scope_has_classroom"),
+        CheckConstraint("passage_visibility in ('full','match_only')", name="passage_visibility_valid"),
+        CheckConstraint("status in ('active','archived','inactive')", name="status_valid"),
+        CheckConstraint("retention_days IS NULL OR retention_days > 0", name="retention_days_positive"),
     )
+
+
+class RepositoryPermission(Base):
+    """Explicit grant on a repository to a classroom's teachers or to one user.
+    'match' = may use the repository's sources for matching; 'view' = may also read source passages."""
+
+    __tablename__ = "repository_permissions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False, index=True)
+    classroom_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"),
+                                                           index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    permission: Mapped[str] = mapped_column(String(10), nullable=False)
+    granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("permission in ('match','view')", name="permission_valid"),
+        CheckConstraint("(classroom_id IS NULL) <> (user_id IS NULL)", name="one_grantee"),
+        UniqueConstraint("repository_id", "classroom_id", "user_id", name="uq_repository_grant"),
+    )
+
+
+class Source(Base):
+    """A source document in a repository. Metadata is only what was supplied or extracted —
+    never invented. ``fulltext_available`` is false for metadata-only records."""
+
+    __tablename__ = "sources"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False, index=True)
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False, index=True)
+    source_kind: Mapped[str] = mapped_column(String(30), nullable=False, default="reference")
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    author: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    doi: Mapped[str | None] = mapped_column(String(300))
+    publication_date: Mapped[str | None] = mapped_column(String(10))  # ISO date or year as supplied
+    retrieval_date: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+    license: Mapped[str | None] = mapped_column(String(300))
+    original_language: Mapped[str | None] = mapped_column(String(16))
+    fulltext_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    content_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # sha256 of the stored file
+    metadata_provenance: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    extraction_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    origin_document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"),
+                                                                 index=True)
+    duplicate_of_source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sources.id", ondelete="SET NULL"))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("source_kind in ('reference','template','teacher_material','submission','web_page',"
+                        "'publication')", name="kind_valid"),
+    )
+
+
+class SourceVersion(Base):
+    __tablename__ = "source_versions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"), nullable=False,
+                                                 index=True)
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False, index=True)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    document_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), index=True)
+    indexing_status: Mapped[str] = mapped_column(String(20), nullable=False, default=IndexingStatus.PENDING)
+    indexing_error: Mapped[str | None] = mapped_column(String(60))
+    fingerprint_config_id: Mapped[int | None] = mapped_column(ForeignKey("fingerprint_configs.id"))
+    token_count: Mapped[int | None] = mapped_column(Integer)
+    fingerprint_count: Mapped[int | None] = mapped_column(Integer)
+    normalized_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    search_config: Mapped[str | None] = mapped_column(String(20))  # PostgreSQL text-search configuration
+    search_vector: Mapped[Any | None] = mapped_column(TSVECTOR)
+    indexed_at: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        UniqueConstraint("source_id", "version_number", name="uq_source_version_number"),
+        CheckConstraint("indexing_status in ('pending','indexing','indexed','failed','metadata_only','duplicate',"
+                        "'not_indexable')", name="indexing_status_valid"),
+        Index("ix_source_versions_search_vector", "search_vector", postgresql_using="gin"),
+    )
+
+
+class FingerprintConfigRow(Base):
+    __tablename__ = "fingerprint_configs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    config_version: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _ts()
+
+
+class SourceFingerprint(Base):
+    """Inverted index entry: one winnowed fingerprint of one indexed source version."""
+
+    __tablename__ = "source_fingerprints"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    config_id: Mapped[int] = mapped_column(ForeignKey("fingerprint_configs.id"), nullable=False)
+    hash: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_versions.id", ondelete="CASCADE"),
+                                                         nullable=False, index=True)
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False)
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False)
+    token_pos: Mapped[int] = mapped_column(Integer, nullable=False)
+    char_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    char_end: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (Index("ix_source_fingerprints_lookup", "config_id", "hash", "repository_id"),)
+
+
+class SourceMinhash(Base):
+    __tablename__ = "source_minhash"
+    source_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_versions.id", ondelete="CASCADE"),
+                                                         primary_key=True)
+    config_version: Mapped[str] = mapped_column(String(120), primary_key=True)
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False)
+    signature: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    shingle_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class SourceLshBand(Base):
+    __tablename__ = "source_lsh_bands"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_versions.id", ondelete="CASCADE"),
+                                                         nullable=False, index=True)
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_repositories.id", ondelete="CASCADE"),
+                                                     nullable=False)
+    config_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    band: Mapped[int] = mapped_column(Integer, nullable=False)
+    bucket: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+    __table_args__ = (Index("ix_source_lsh_lookup", "config_version", "band", "bucket"),)
+
+
+class SourceEmbedding(Base):
+    """Reserved for validated multilingual embedding models (none installed). Stored as REAL[];
+    see docs/SIMILARITY_ENGINE.md for the pgvector migration path."""
+
+    __tablename__ = "source_embeddings"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_versions.id", ondelete="CASCADE"),
+                                                         nullable=False, index=True)
+    model_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("model_registry_entries.id", ondelete="CASCADE"),
+                                                nullable=False)
+    chunk_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    vector: Mapped[list[float]] = mapped_column(ARRAY(REAL), nullable=False)
+
+
+class SimilarityRun(Base):
+    __tablename__ = "similarity_runs"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False, index=True)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analysis_jobs.id", ondelete="SET NULL"))
+    analysis_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analysis_runs.id", ondelete="SET NULL"))
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    mode: Mapped[str] = mapped_column(String(30), nullable=False)  # repositories | documents
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="QUEUED")
+    engine_version: Mapped[str] = mapped_column(String(60), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    scope: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    coverage: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    stats: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    document_word_count: Mapped[int | None] = mapped_column(Integer)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    stale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    stale_reason: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+
+    __table_args__ = (
+        CheckConstraint("status in ('QUEUED','RUNNING','COMPLETED','PARTIAL','FAILED','CANCELLED')",
+                        name="status_valid"),
+        CheckConstraint("mode in ('repositories','documents')", name="mode_valid"),
+    )
+
+
+class SimilarityMatch(Base):
+    """Raw, immutable evidence: one verified passage match. Exactly one of ``source_version_id``
+    (indexed source) or ``compared_version_id`` (direct document comparison) is set."""
+
+    __tablename__ = "similarity_matches"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("similarity_runs.id", ondelete="CASCADE"), nullable=False,
+                                              index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"), index=True)
+    source_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("source_versions.id", ondelete="CASCADE"), index=True)
+    repository_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("source_repositories.id", ondelete="CASCADE"), index=True)
+    compared_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), index=True)
+    source_role: Mapped[str] = mapped_column(String(30), nullable=False, default="reference")
+    q_tok_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    q_tok_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    q_char_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    q_char_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    s_tok_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    s_tok_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    s_char_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    s_char_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    matched_words: Mapped[int] = mapped_column(Integer, nullable=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    alignment: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    quote_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    citation_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    citation_association: Mapped[str] = mapped_column(String(20), nullable=False)
+    match_group: Mapped[int] = mapped_column(Integer, nullable=False)
+    attribution: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint("kind in ('exact','approximate')", name="kind_valid"),
+        CheckConstraint("(source_version_id IS NULL) <> (compared_version_id IS NULL)", name="one_target"),
+        CheckConstraint("match_group between 1 and 5", name="group_valid"),
+        CheckConstraint("q_char_start >= 0 AND q_char_end > q_char_start AND s_char_end > s_char_start",
+                        name="offsets_valid"),
+    )
+
+
+class SimilarityReportRevision(Base):
+    """A report computed from a run's immutable evidence under one filter configuration."""
+
+    __tablename__ = "similarity_report_revisions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("similarity_runs.id", ondelete="CASCADE"), nullable=False,
+                                              index=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(40), nullable=False, default="initial")
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    filtered_similarity: Mapped[float | None] = mapped_column(Float)
+    raw_similarity: Mapped[float | None] = mapped_column(Float)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        UniqueConstraint("run_id", "revision", name="uq_report_revision"),
+        CheckConstraint("filtered_similarity IS NULL OR (filtered_similarity >= 0 AND filtered_similarity <= 100)",
+                        name="filtered_range"),
+        CheckConstraint("raw_similarity IS NULL OR (raw_similarity >= 0 AND raw_similarity <= 100)",
+                        name="raw_range"),
+    )
+
+
+class SimilarityExclusionConfig(Base):
+    """Default report filters for an assignment (or institution-wide when assignment is null)."""
+
+    __tablename__ = "similarity_exclusion_configs"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"),
+                                                      nullable=False, index=True)
+    assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"),
+                                                            unique=True)
+    config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = _ts()
+
+
+class CitationAnnotation(Base):
+    __tablename__ = "citation_annotations"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    recognizer_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    annotation_type: Mapped[str] = mapped_column(String(20), nullable=False)  # citation | quotation | bibliography
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    start_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    confidence: Mapped[str] = mapped_column(String(10), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint("annotation_type in ('citation','quotation','bibliography')", name="type_valid"),
+        CheckConstraint("start_offset >= 0 AND end_offset >= start_offset", name="offsets_valid"),
+    )
+
+
+class IntegrityInspection(Base):
+    __tablename__ = "integrity_inspections"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    inspector_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    confusables_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    coverage: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    flag_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _ts()
+
+
+class IntegrityFlag(Base):
+    __tablename__ = "integrity_flags"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    inspection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("integrity_inspections.id", ondelete="CASCADE"),
+                                                     nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False)
+    start_offset: Mapped[int | None] = mapped_column(Integer)
+    end_offset: Mapped[int | None] = mapped_column(Integer)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    legitimate_explanations: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+
+    __table_args__ = (CheckConstraint("severity in ('info','review')", name="severity_valid"),)
 
 
 # --------------------------------------------------------------------------- governance

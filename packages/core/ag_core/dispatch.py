@@ -19,7 +19,7 @@ from .models import AnalysisJob
 
 log = logging.getLogger("academicguard.dispatch")
 
-PROCESS_TASK = "ag.process_document"
+PROCESS_TASK = "ag.process_document"  # executes any job type (name kept for compatibility)
 
 
 def dispatch_job(job_id: uuid.UUID, *, countdown: int | None = None) -> bool:
@@ -27,13 +27,15 @@ def dispatch_job(job_id: uuid.UUID, *, countdown: int | None = None) -> bool:
     if mode == "none":
         return False
     if mode == "inline":
-        from .services.jobs import run_processing_job
+        from .services.jobs import run_job
 
         _mark_dispatched(job_id)
         for _ in range(get_settings().job_max_attempts):
-            outcome = run_processing_job(job_id, worker_id=f"inline:{job_id}")
+            outcome = run_job(job_id, worker_id=f"inline:{job_id}")
             if outcome.status != "RETRY":
                 break
+        for follow in outcome.followups:
+            dispatch_job(follow)
         return True
     from .queue import celery_app
 

@@ -21,8 +21,10 @@ from ..models import (
     AnalysisJob,
     Classroom,
     Document,
+    DocumentPurpose,
     DocumentVersion,
     JobStatus,
+    JobType,
     RetentionPolicy,
     StorageDeletion,
     Submission,
@@ -78,11 +80,12 @@ def _resolve_scope(db: Session, p: Principal, scope: IngestScope) -> tuple[uuid.
 
 
 def _find_duplicate(db: Session, p: Principal, sha256: str, institution_id: uuid.UUID,
-                    assignment_id: uuid.UUID | None) -> Document | None:
+                    assignment_id: uuid.UUID | None, purpose: str = DocumentPurpose.SUBMISSION) -> Document | None:
     """Duplicates are detected only within scopes the uploader can already see (same assignment,
     or the uploader's own documents), so detection never discloses other users' uploads."""
     q = select(Document).join(DocumentVersion, DocumentVersion.document_id == Document.id).where(
-        DocumentVersion.sha256 == sha256, Document.institution_id == institution_id)
+        DocumentVersion.sha256 == sha256, Document.institution_id == institution_id,
+        Document.purpose == purpose)
     if assignment_id:
         q = q.join(Submission, Submission.document_id == Document.id).where(Submission.assignment_id == assignment_id)
     else:
@@ -92,7 +95,7 @@ def _find_duplicate(db: Session, p: Principal, sha256: str, institution_id: uuid
 
 def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | None, declared_mime: str | None,
            title: str | None, scope: IngestScope, source_type: str = "upload", allow_duplicate: bool = False,
-           request_id: str | None = None) -> IngestResult:
+           request_id: str | None = None, purpose: str = DocumentPurpose.SUBMISSION) -> IngestResult:
     """Validate a fully-staged upload, store the original and create the document records and
     processing job. The caller commits, then dispatches the job."""
     s = get_settings()
@@ -117,7 +120,8 @@ def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | Non
         assert classroom is not None
         student = teaching.ensure_student_in_classroom(db, classroom, scope.student_id)
 
-    duplicate = _find_duplicate(db, p, staged.sha256, institution_id, scope.assignment_id)
+    duplicate = (_find_duplicate(db, p, staged.sha256, institution_id, scope.assignment_id)
+                 if purpose == DocumentPurpose.SUBMISSION else None)  # source duplicates: see repositories
     if duplicate is not None and not allow_duplicate and s.duplicate_policy == "reject":
         raise Conflict("An identical file has already been submitted in this scope", code="DUPLICATE_DOCUMENT",
                        details={"existing_document_id": str(duplicate.id)})
@@ -128,7 +132,7 @@ def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | Non
     try:
         doc = Document(institution_id=institution_id, owner_user_id=p.id,
                        classroom_id=classroom.id if classroom else None,
-                       title=(title or "").strip()[:300] or safe_name, source_type=source_type,
+                       title=(title or "").strip()[:300] or safe_name, source_type=source_type, purpose=purpose,
                        duplicate_of_document_id=duplicate.id if duplicate else None)
         db.add(doc)
         db.flush()
@@ -149,7 +153,7 @@ def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | Non
         audit.record(db, "document.create", actor_id=p.id, institution_id=institution_id, target_type="document",
                      target_id=doc.id, request_id=request_id,
                      details={"format": str(fmt), "size_bytes": staged.size, "source": source_type,
-                              "duplicate": duplicate is not None})
+                              "duplicate": duplicate is not None, "purpose": purpose})
         db.flush()
     except Exception:
         storage.delete(key)  # never leave an orphaned original behind
@@ -160,7 +164,7 @@ def ingest(db: Session, p: Principal, staged: StagedFile, *, filename: str | Non
 def list_documents(db: Session, p: Principal, *, classroom_id: uuid.UUID | None = None,
                    assignment_id: uuid.UUID | None = None, limit: int = 50,
                    offset: int = 0) -> tuple[list[Document], int]:
-    q = document_scope(p)
+    q = document_scope(p).where(Document.purpose == DocumentPurpose.SUBMISSION)
     if classroom_id:
         q = q.where(Document.classroom_id == classroom_id)
     if assignment_id:
@@ -179,7 +183,10 @@ def latest_version(db: Session, document_id: uuid.UUID) -> DocumentVersion:
 
 
 def latest_job(db: Session, version_id: uuid.UUID) -> AnalysisJob | None:
-    return db.execute(select(AnalysisJob).where(AnalysisJob.document_version_id == version_id)
+    """The latest document-processing job of a version (similarity and indexing jobs are
+    reported through their own resources)."""
+    return db.execute(select(AnalysisJob).where(AnalysisJob.document_version_id == version_id,
+                                                AnalysisJob.job_type == JobType.DOCUMENT_PROCESSING)
                       .order_by(AnalysisJob.queued_at.desc()).limit(1)).scalar_one_or_none()
 
 
