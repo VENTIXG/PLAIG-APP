@@ -34,3 +34,6 @@ ml/datasets/**
 .DS_Store
 .idea/
 .vscode/
+
+# local Redis snapshots (e.g. redis-server started from the repository root)
+*.rdb

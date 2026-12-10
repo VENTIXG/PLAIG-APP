@@ -1,0 +1,31 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema: identity, teaching structure, documents, jobs, governance
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, similarity engine: repositories, sources, fingerprint index, runs, evidence, reports, integrity
+{
+  "cases": 19,
+  "word_precision_micro": 1.0,
+  "word_recall_micro_all_cases": 0.944,
+  "word_recall_micro_excluding_known_limits": 1.0,
+  "known_limit_cases": [
+    "substitutions_every_4th",
+    "translated_el_to_en"
+  ],
+  "candidate_recall_expected_sources": 0.9412,
+  "approximate_word_precision": 1.0,
+  "score_equals_truth_cases": 18,
+  "char_offsets_exact_cases": [
+    14,
+    14
+  ],
+  "similarity_run_seconds": {
+    "median": 0.1275,
+    "max": 0.1741
+  },
+  "similarity_run_peak_python_bytes": 385545,
+  "corpus_sources": 210
+}
+
+real	1m49.991s
+user	1m30.143s
+sys	0m9.593s

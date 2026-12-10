@@ -577,6 +577,7 @@ class SimilarityRunOut(BaseModel):
     params: dict[str, Any]
     scope: dict[str, Any]
     coverage: dict[str, Any]
+    stats: dict[str, Any] = {}
     document_word_count: int | None
     error_code: str | None
     stale: bool

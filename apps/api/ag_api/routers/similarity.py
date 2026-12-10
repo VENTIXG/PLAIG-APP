@@ -31,7 +31,8 @@ def run_out(db: Session, run: SimilarityRun) -> schemas.SimilarityRunOut:
     return schemas.SimilarityRunOut(
         id=run.id, document_version_id=run.document_version_id, job_id=run.job_id,
         analysis_run_id=run.analysis_run_id, mode=run.mode, status=run.status, engine_version=run.engine_version,
-        params=run.params, scope=run.scope, coverage=run.coverage, document_word_count=run.document_word_count,
+        params=run.params, scope=run.scope, coverage=run.coverage, stats=run.stats or {},
+        document_word_count=run.document_word_count,
         error_code=run.error_code, stale=run.stale, stale_reason=run.stale_reason, created_at=run.created_at,
         completed_at=run.completed_at, report=rev.result if rev else None, revision=rev.revision if rev else None)
 

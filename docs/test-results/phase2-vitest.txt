@@ -1,0 +1,15 @@
+$ cd apps/web && npm test
+
+> @academicguard/web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /home/user/PLAIG-APP/apps/web
+
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  01:33:01
+   Duration  863ms (environment 97%, transform 1%, import 1%, tests 1%)
+
+exit code: 0

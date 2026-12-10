@@ -81,3 +81,45 @@ deployment. This list is not exhaustive and is not legal advice:
 7. International transfers if any hosting or later component is outside the EEA.
 8. Copyright and licensing of student works and of any future source repository used for similarity matching.
 9. Licences of third-party components in distributed builds (see ARCHITECTURE.md §10, e.g. psycopg LGPL-3.0).
+
+## 7. Phase 2 additions (similarity)
+
+| Data | Where | Purpose | Notes |
+|------|-------|---------|-------|
+| Comparison sources (files, text, metadata) | `sources`, `source_versions`, `documents` with `purpose='source'` | Matching | Metadata only as supplied or reported, with provenance |
+| Fingerprints, MinHash, LSH bands, search vectors | `source_fingerprints`, `source_minhash`, `source_lsh_bands`, `source_versions.search_vector` | Candidate retrieval | Derived from text. The search vector contains normalized words, so treat it as text-equivalent |
+| Similarity runs, matches, report revisions | `similarity_*` | Evidence for teacher review | Offsets plus attribution; source passages redacted where required |
+| Citation annotations, integrity inspections/flags | `citation_annotations`, `integrity_*` | Report context | Integrity evidence holds code points and offsets, not excerpts |
+
+**Defaults**
+
+* **Submissions are not indexed automatically.** A submission is added to a `previous_submissions` repository
+  only by an explicit request from someone who can manage that repository. The request must include an
+  `authorization_basis` text, which is stored in the audit record. Whether that basis is lawful (consent,
+  institutional policy, contract) is for the institution to decide; see §6, item 8. Indexed submissions
+  carry no student name. Their passages are `match_only` by default, so other teachers see that a match
+  exists but not the other student's text unless granted `view`.
+* **No external transmission.** Matching runs entirely against local indexes.
+  * No document text is sent to search engines, translation services or embedding APIs. Internet search is
+    not implemented. Translated and semantic matching are unavailable rather than delegated to an external
+    service.
+  * Academic metadata providers (disabled by default) receive only the operator's typed query, never
+    document text.
+  * URL ingestion (disabled by default) fetches public pages and sends nothing but the request.
+* **Deletion propagates.** Deleting a document deletes its runs, matches, revisions, citation annotations,
+  integrity inspections and any source created from it, including that source's fingerprints, MinHash and
+  LSH rows. Other runs that relied on it are marked stale (`evidence_deleted`). Deleting a source or a
+  repository deletes the stored files (via the outbox) and every derived index row. Repository
+  `retention_days` is applied by `academicguard apply-retention` and the scheduled task. Tested in
+  `tests/integration/test_similarity.py` (three deletion tests).
+* **No text in logs.** The similarity and indexing services write no log lines of their own; the job framework logs job ids, error class names and error codes only. Error codes are stable
+  identifiers. Audit details for similarity actions contain ids, counts, filters and the authorization basis
+  text, never document or source text.
+
+**Additional items needing legal review**
+
+* Lawful basis and transparency for keeping student submissions as comparison sources, and for how long.
+* Whether `match_only` is sufficient protection when another student's submission matches.
+* Copyright and licence status of every ingested source (SOURCE_PROVIDERS.md §6).
+* Patents: US 6,757,675 (winnowing applied to web comparison) and CA2810041C (glyph-aware highlighting)
+  (RESEARCH.md §5).

@@ -92,3 +92,40 @@ not try to replicate any vendor's internals. Key points:
 * Engines report an explicit availability status. Unavailable functionality never yields a number.
 * Language identification is a transparent heuristic. Its confidence is not a probability and is kept separate from any future AI-writing confidence.
 * Qualifying text is an explicit, versioned application policy with per-block exclusion reasons.
+
+## 5. Phase 2 research: similarity, fingerprinting and integrity (2026-12-09)
+
+Before Phase 2, the person who configured the environment allowed several hosts. This section records
+what was actually fetched in Phase 2. It **supersedes** the Phase 1 statements above only where it says so.
+
+### 5.1 Access status
+
+| Reference | Result |
+|-----------|--------|
+| Turnitin guides: Similarity Report (24194876779661), 23435833938701, exclusion filters (23539146689549), translated matching (30570324172941), integrity flags (27397357797517) | **Not accessible.** The host is now reachable, but every page returned HTTP 403 with a bot-challenge interstitial ("Just a moment…"). The challenge was **not** bypassed. Nothing in Phase 2 relies on these pages, and the Phase 1 labels in §3.2 and §3.3 stay *Unverified assumption*. |
+| Turnitin AI whitepaper and remaining guides | Not retried (not needed for Phase 2). |
+| Patent **CA2810041C**, "Systems and methods for document analysis" (patents.google.com) | **Read** (HTML page: bibliographic data, abstract, claims). Inventors are listed as Barrie, Kang, Storm, Chambers, Golik and Hartman. Priority date 2010-09-03, filed 2011-09-02, published 2015-12-08. Legal status shown: Active. Claim 1 covers converting received documents to images, mapping recognised text to the image, contextual mark-up on an invisible overlay image, and an originality report with **glyph-aware highlighting** using pixel coordinates. |
+| Winnowing: Schleimer, Wilkerson & Aiken, "Winnowing: local algorithms for document fingerprinting", SIGMOD 2003 (author page and PDF on theory.stanford.edu) | **Read.** The algorithm and guarantee threshold t = w + k − 1 were checked against the paper. The *robust winnowing* tie rule is implemented as described. The author page lists errata for the code in Figure 5; our implementation does not derive from that code and is tested against a naive reference. The page also states that applications are covered by **US patent 6,757,675** and characterises claim 1 as limited to comparing a query document with content on the World Wide Web. That characterisation is the authors' and was **not** verified against the patent itself. |
+| Unicode `confusables.txt` (unicode.org, security data) | **Read and vendored.** Version 18.0.0, dated 2026-08-06, stored at `services/integrity/ag_integrity/data/confusables.txt`, sha256 `6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92`. The version is read from the file header and stored on every inspection (`confusables_version`). Unicode terms of use apply. |
+| OpenAlex API (`api.openalex.org/works`) | **Reachable.** One recorded response is stored as a test fixture. The response carries `x-ratelimit-*` headers, including `x-ratelimit-cost-usd`, which indicates per-request cost accounting. |
+| Crossref REST API (`api.crossref.org/works`) | **Reachable.** One recorded response is stored as a test fixture. |
+| CORE, Europe PMC, arXiv, DOAJ, Hugging Face (embedding model cards) | **Not reachable.** The environment proxy refused them. Following the environment rules, no alternative hosts were searched. No adapter or model was built for these. |
+
+### 5.2 Claims used in Phase 2
+
+| Claim | Label | How Phase 2 uses it |
+|-------|-------|---------------------|
+| Winnowing selects the minimum hash in every window of w consecutive k-gram hashes. Any shared substring of at least w + k − 1 tokens shares at least one selected fingerprint. Expected density for random input is 2/(w + 1). | **Historical published architecture** (paper read) | Fingerprint index (FINGERPRINTING.md §4). The density was measured at 0.3934 vs 0.4 (SIMILARITY_EVALUATION.md §7). |
+| Rabin–Karp polynomial rolling hash; MinHash estimates Jaccard similarity (Broder 1997); LSH banding gives P = 1 − (1 − J^r)^b. | Historical published method. These are background knowledge; the original papers were **not** re-read in this project. | Implemented from the standard definitions and verified by our own tests: rolling equals direct hashing, and the LSH detection rate matches theory (SIMILARITY_EVALUATION.md §6). |
+| Smith–Waterman local alignment; Levenshtein edit distance. | Historical published method (background knowledge, not re-read) | Smith–Waterman is used on candidate regions. Levenshtein is not used separately, because the alignment records the edit operations. |
+| BM25 ranking. | Historical published method (not re-read) | **Not used.** Search uses PostgreSQL `ts_rank_cd`; FINGERPRINTING.md §9 explains why and how BM25 could be added. |
+| Commercial similarity reports exclude quotes, bibliography and small matches, and group matches by citation status. | Unverified assumption (guides not accessible) | Filters and groups are **our own policy** (SCORING_POLICY.md, CITATION_RECOGNITION.md). They are not presented as a reproduction of any vendor's behaviour. |
+| Vendor matching parameters (k, window, thresholds), corpus and ranking. | Unknown proprietary detail | Not reproduced and not guessed. Our parameters are engineering defaults (FINGERPRINTING.md §2). |
+| CA2810041C claims glyph-aware highlighting on document images. | Historical published architecture (patent read) | Phase 2 highlights nothing; it stores character offsets. **A Phase 4 report viewer must have legal review before implementing image-layer or glyph-coordinate highlighting.** Text-offset highlighting is the independent design proposed here, but whether it is clear of the patent has not been assessed. |
+| Integrity indicators (hidden text, character substitution, invisible characters). | Independently proposed design, built on Unicode data (verified) | Inspector `integrity-1`. The flags are review indicators with legitimate explanations and never findings of misconduct. |
+
+### 5.3 What was not done
+
+No access was claimed or obtained to any vendor's source code, private corpus, indexes, settings or APIs.
+No patent clearance or freedom-to-operate analysis was done. US 6,757,675 and CA2810041C are recorded for
+legal review (PRIVACY.md §6).

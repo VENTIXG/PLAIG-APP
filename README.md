@@ -2,12 +2,24 @@
 
 An independent, self-hostable academic-integrity platform for Greek and English documents.
 
-**Current state: Phase 1 of 5 (foundation).** Phase 1 covers accounts, secure document ingestion
-(PDF, DOCX, TXT, RTF, pasted text), sandboxed text extraction with exact offsets, Greek/English
-language processing, background jobs and a minimal web UI.
-**There is no AI-writing detection, similarity or integrity analysis yet.** The system says so
-explicitly (`AI_MODEL_UNAVAILABLE`, `SIMILARITY_ENGINE_NOT_IMPLEMENTED`, …) and never shows a
-placeholder score.
+**Current state: Phase 2 of 5 (similarity engine).**
+
+* **Phase 1** covers accounts, secure document ingestion (PDF, DOCX, TXT, RTF, pasted text), sandboxed text
+  extraction with exact offsets, Greek/English language processing, background jobs and a minimal web UI.
+* **Phase 2** adds a document-similarity engine:
+  * institution-controlled source repositories;
+  * winnowing fingerprints;
+  * verified exact and approximate matching with exact character offsets;
+  * a union-of-words similarity score with reversible filters;
+  * citation and quotation recognition;
+  * document integrity indicators;
+  * a REST API for all of these.
+
+**Matching covers only sources indexed in this installation.** No internet, publisher or third-party corpus is
+searched. Semantic and translated matching are unavailable, and so is AI-writing detection. The system reports
+each of them explicitly (`SEMANTIC_MODEL_UNAVAILABLE`, `TRANSLATED_MATCHING_UNAVAILABLE`,
+`AI_MODEL_UNAVAILABLE`) and never shows a placeholder score. The web UI does not yet display similarity
+reports; that is planned for Phase 4.
 
 ## Quick start (Docker)
 
@@ -31,14 +43,21 @@ cd apps/web && npm ci && npm test
 
 | Document | Contents |
 |----------|----------|
-| [docs/PHASE_1_HANDOFF.md](docs/PHASE_1_HANDOFF.md) | What exists, test results, limitations, next steps |
+| [docs/PHASE_2_HANDOFF.md](docs/PHASE_2_HANDOFF.md) | Phase 2: what exists, test results, limitations, next steps |
+| [docs/PHASE_1_HANDOFF.md](docs/PHASE_1_HANDOFF.md) | Phase 1 handoff |
+| [docs/SIMILARITY_ENGINE.md](docs/SIMILARITY_ENGINE.md) | Similarity pipeline, comparison modes, capability status |
+| [docs/FINGERPRINTING.md](docs/FINGERPRINTING.md) | Tokens, hashing, winnowing, index, matching, MinHash/LSH, search |
+| [docs/SCORING_POLICY.md](docs/SCORING_POLICY.md) | Score definition, filters, attribution, groups |
+| [docs/CITATION_RECOGNITION.md](docs/CITATION_RECOGNITION.md) | Citation and quotation recognition |
+| [docs/SOURCE_PROVIDERS.md](docs/SOURCE_PROVIDERS.md) | Repositories, ingestion paths, provider status |
+| [docs/SIMILARITY_EVALUATION.md](docs/SIMILARITY_EVALUATION.md) | Benchmark method and measured results |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, document layers, decisions, licensing |
 | [docs/API.md](docs/API.md) | REST API v1 |
 | [docs/DATABASE.md](docs/DATABASE.md) | Schema and future migrations |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security controls and known gaps |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Privacy defaults and areas needing legal review |
 | [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md) | Capability status |
-| [docs/RESEARCH.md](docs/RESEARCH.md) | Research record (references were not accessible) |
+| [docs/RESEARCH.md](docs/RESEARCH.md) | Research record and the access status of each reference |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | Environment findings and installation |
 | [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) | Phase tracker |
 | [CLAUDE.md](CLAUDE.md) | Standing rules for contributors and AI agents |

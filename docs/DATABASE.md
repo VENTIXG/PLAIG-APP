@@ -2,8 +2,9 @@
 
 PostgreSQL ≥ 14 (16 in development and Compose). The schema is defined by the SQLAlchemy models in
 `packages/core/ag_core/models.py`. It is created **only** by the Alembic migrations in
-`migrations/versions/`; the current head is `0001` (initial schema, which also seeds the
-`institution_admin` and `teacher` roles). A test (`test_models_match_migrations`) fails if the
+`migrations/versions/`. The current head is `0002`:
+* `0001` is the initial schema, which also seeds the `institution_admin` and `teacher` roles;
+* `20261209_0002_similarity_engine` adds the Phase 2 similarity tables. A test (`test_models_match_migrations`) fails if the
 models and migrations ever diverge.
 
 ```bash
@@ -17,7 +18,7 @@ open-ended metadata, named constraints (`uq_*`, `fk_*`, `ix_*`, `ck_*`). Deletin
 cascades to every derived row (`ON DELETE CASCADE`); actor references use `SET NULL` so audit
 history survives user deletion.
 
-## 1. Tables (28)
+## 1. Tables (43: 28 from Phase 1, 15 from Phase 2)
 
 ### Identity and tenancy
 | Table | Key columns | Notes |
@@ -42,7 +43,7 @@ history survives user deletion.
 ### Documents (layers A–E, see ARCHITECTURE.md §3)
 | Table | Key columns | Notes |
 |-------|-------------|-------|
-| `documents` | institution_id, owner_user_id, classroom_id, title, source_type (`upload`/`paste`), duplicate_of_document_id, retention_until | |
+| `documents` | institution_id, owner_user_id, classroom_id, title, source_type (`upload`/`paste`), duplicate_of_document_id, retention_until, purpose (`submission`/`source`, Phase 2) | Sources reuse documents with `purpose='source'`, so they get the same extraction and layers. Source documents are excluded from document listings and from document-to-document comparison. |
 | `document_versions` | document_id, version_number, storage_key (unique), original_filename, declared_mime, detected_format, detected_mime, size_bytes, sha256 (indexed), processing_status, extraction_status, extractor, page_count, word_count, char_count, language (JSONB profile), extraction_warnings, extraction_metadata, pages, processed_at | Layer A lives in storage and is referenced by `storage_key`. |
 | `document_texts` | version_id (PK), raw_text, text_sha256 | Layer B. |
 | `document_blocks` | version_id, seq, block_type, start_offset, end_offset, page_number, paragraph_index, section_path (JSONB), bbox, extraction_method, quality, language, language_confidence, word_count, metadata | Layer C. Unique (version, seq). The block's text is `raw_text[start:end]` and is not duplicated. |
@@ -56,8 +57,35 @@ history survives user deletion.
 | `analysis_jobs` | job_type, document_version_id, institution_id, idempotency_key (unique), status, current_stage, stages_total, stages_completed, attempts, max_attempts, manual_retries, cancel_requested, lease_owner, heartbeat_at, timeout_seconds, error_code, error_detail, queued/started/finished/dispatched_at | Source of truth for job state. |
 | `analysis_job_stages` | job_id, seq, stage, status, attempt, started_at, finished_at, detail | Unique (job, attempt, seq): the full history of every attempt. |
 | `model_registry_entries` | task, name, version, languages, status, artifact_uri, artifact_sha256, evaluation (JSONB), validated_at | Empty in Phase 1. A model must be `validated`, with evaluation evidence, before any engine may use it. |
-| `analysis_runs` | document_version_id, job_id, engine, engine_version, model_id, status (`MODEL_UNAVAILABLE`, `NOT_IMPLEMENTED`, …), status_reason, result_summary | In Phase 1 `result_summary` is always null. |
-| `source_repositories` | institution_id, name, repository_type, status, indexing_enabled, config | Placeholder for similarity sources (Phase 2). |
+| `analysis_runs` | document_version_id, job_id, engine, engine_version, model_id, status (`MODEL_UNAVAILABLE`, `NOT_IMPLEMENTED`, …), status_reason, result_summary | `result_summary` is null unless an engine really produced a result. From Phase 2, the `similarity` and `integrity` engines write summaries; the AI-writing engine stays `MODEL_UNAVAILABLE` with a null summary. |
+
+### Similarity sources and index (Phase 2, see SOURCE_PROVIDERS.md and FINGERPRINTING.md)
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `source_repositories` | institution_id, name, repository_type, scope (`institution`/`classroom`/`owner`), classroom_id, owner_user_id, description, passage_visibility (`full`/`match_only`), retention_days, status, indexing_enabled, source/indexed counts, indexing_status, last_indexed_at | Created in 0001 as a placeholder and extended in 0002. Check constraints cover the type, scope, visibility, status and retention. |
+| `repository_permissions` | repository_id, classroom_id **xor** user_id, permission (`match`/`view`), granted_by_user_id | Unique (repository, classroom, user). |
+| `sources` | repository_id, institution_id, source_kind, title, author, url, doi, publication_date, retrieval_date, license, original_language, fulltext_available, content_hash, metadata_provenance, extraction_metadata, origin_document_id, duplicate_of_source_id | Metadata is only what was supplied or reported. `origin_document_id` is set for an explicitly indexed submission and cascades on delete. |
+| `source_versions` | source_id, repository_id, version_number, document_version_id, indexing_status, indexing_error, fingerprint_config_id, token_count, fingerprint_count, normalized_sha256, search_config, search_vector (`tsvector`, GIN index), indexed_at | `metadata_only` versions have no document version and are never indexed. |
+| `fingerprint_configs` | id, config_version (unique), params | One row per fingerprinting configuration, so an index built under one configuration is never queried with another. |
+| `source_fingerprints` | config_id, hash (BIGINT), source_version_id, repository_id, institution_id, token_pos, char_start, char_end | Inverted index of winnowed fingerprints. Lookup index on (config_id, hash, repository_id). |
+| `source_minhash` | source_version_id + config_version (PK), repository_id, signature (BIGINT[]), shingle_count | Used for candidate retrieval only. |
+| `source_lsh_bands` | source_version_id, repository_id, config_version, band, bucket | Lookup index on (config_version, band, bucket). |
+| `source_embeddings` | source_version_id, model_id → `model_registry_entries`, chunk_start/end, vector (REAL[]) | **Empty**: no validated embedding model exists. Reserved for a validated model; pgvector would be added by a later migration. |
+
+### Similarity runs and evidence (Phase 2, see SCORING_POLICY.md and CITATION_RECOGNITION.md)
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `similarity_runs` | document_version_id, institution_id, job_id, analysis_run_id, requested_by_user_id, mode (`repositories`/`documents`), status, engine_version, params, scope, coverage, stats, document_word_count, error_code, stale, stale_reason, completed_at | `scope` lists the repositories and versions compared. `coverage` lists optional stages that were unavailable. |
+| `similarity_matches` | run_id, kind (`exact`/`approximate`), source_id / source_version_id / repository_id **or** compared_version_id, source_role, document and source token and char intervals (half-open), matched_words, score, alignment, quote_status, citation_status, citation_association, match_group (1–5), attribution | Raw, immutable evidence. Every span uses layer-B offsets of its version. |
+| `similarity_report_revisions` | run_id, revision, reason, filters, result, filtered_similarity, raw_similarity (0–100 or null), created_by_user_id | A new filter configuration creates a new revision. Evidence is never modified. |
+| `similarity_exclusion_configs` | institution_id, assignment_id (unique, nullable), config, updated_by_user_id | Default filters for new runs of an assignment. |
+| `citation_annotations` | document_version_id, recognizer_version, annotation_type (`citation`/`quotation`/`bibliography`), kind, start_offset, end_offset, confidence, details | Recomputed per recognizer version. |
+
+### Document integrity (Phase 2, see SIMILARITY_ENGINE.md §6)
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `integrity_inspections` | document_version_id, inspector_version, confusables_version, coverage, flag_count, requested_by_user_id | |
+| `integrity_flags` | inspection_id, code, severity (`info`/`review`), start/end offset, count, evidence, explanation, legitimate_explanations | These are review indicators, never findings of misconduct. `evidence` holds code points, counts and offsets, not text excerpts. |
 
 ### Governance
 | Table | Key columns | Notes |
@@ -88,7 +116,34 @@ sentences, assessments, segments, jobs, stages, runs and submissions) and writes
 all in one transaction. The file is purged after the commit. Tests verify that no derived rows
 remain and that the stored file is gone.
 
+**Phase 2 additions** (tested in `tests/integration/test_similarity.py`, deletion tests):
+
+**Document deletion.**
+* `similarity_runs`, `citation_annotations` and `integrity_inspections` cascade from `document_versions`;
+  matches, revisions and flags cascade from those.
+* A source created from the document (`sources.origin_document_id`) is deleted together with its
+  versions, fingerprints, MinHash and LSH rows.
+* Other documents' runs that had matched the deleted document, either as an indexed submission or as a
+  directly compared document, keep their run row but lose the evidence rows that pointed to it. These runs are
+  marked `stale = true`, `stale_reason = 'evidence_deleted'`, so a report never silently changes meaning.
+* Repository counters are recomputed.
+
+**Source deletion** (`DELETE /sources/{id}`, and repository retention).
+* The source is deleted with its versions, its source document (stored file through the deletion outbox),
+  fingerprints, MinHash, LSH bands and search vector.
+* Matches that referenced the source cascade.
+* Runs that used it are marked stale with `source_deleted`. Retention deletes go through the same path and use the same reason.
+
+**Repository deletion.** Every source is deleted as above, together with the permissions. Affected runs are
+marked stale with `repository_deleted`.
+
+**Stale reason.** A run that is already stale keeps its first reason.
+
 ## 4. Planned tables for later phases (migration paths)
+
+The Phase 2 rows of the original plan (`source_documents`/`source_fingerprints`, `similarity_matches`,
+`citation_annotations`, `integrity_flags`) have been **implemented** as described in §1. The implemented design
+reuses `documents` for source text instead of creating a separate `source_documents` table.
 
 Each of these is an additive migration that references existing keys, so no existing table needs
 restructuring. Spans always use original offsets into `document_texts.raw_text`, with the
@@ -98,11 +153,7 @@ restructuring. Spans always use original offsets into `document_texts.raw_text`,
 |--------------|-------|------------|--------------------|
 | `ai_window_predictions` | 3 | analysis_runs, document_versions | run_id, version_id, window_seq, start_offset, end_offset, sentence_seq_from/to, score, model_id, calibration_version |
 | `ai_sentence_classifications` | 3 | analysis_runs, document_sentences | run_id, sentence_id, label, score, aggregated_from (window ids), threshold_version |
-| `source_documents` + `source_fingerprints` | 2 | source_repositories | fingerprint hash (e.g. winnowed k-gram), normalization profile + version, source offsets |
-| `similarity_matches` | 2 | analysis_runs, document_versions, source_documents | submission start/end offsets, source id + offsets, match type (exact/near/translated), length, profile_version |
-| `embeddings` | 2–3 | document_blocks / sentences | owner type + id, model_id, dimension, `vector` (pgvector, enabled by a migration with `CREATE EXTENSION vector`) |
-| `citation_annotations` | 2 | document_versions | start/end offsets, kind (quotation, in-text citation, reference entry), parsed fields |
-| `integrity_flags` | 4 | analysis_runs, document_versions | flag type (hidden text, glyph substitution, …), offsets or page/bbox, evidence (JSONB), severity |
+| `embeddings` (documents) | 3+ | document_blocks / sentences | owner type + id, model_id, dimension, `vector` (pgvector, enabled by a migration with `CREATE EXTENSION vector`). The source side exists as `source_embeddings` (empty). |
 | `report_exclusions` | 4 | analysis_runs, users | excluded span or match id, reason, actor, created_at (never mutates engine output) |
 | `teacher_reviews` | 4 | analysis_runs / documents, users | decision, notes, reviewed_at; audit-logged |
 

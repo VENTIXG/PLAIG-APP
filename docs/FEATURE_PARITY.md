@@ -6,37 +6,51 @@ implementation: it does not reuse proprietary material, and parity means compara
 capability*, not identical internals or results. The reference documentation could not be accessed
 during Phase 1 (RESEARCH.md §1), so the descriptions of reference behaviour are unverified.
 
-Status legend: **Implemented**, meaning working and tested in this repository; **Foundation**,
-meaning prerequisites exist but the feature itself does not; **Not implemented**, meaning the API
-reports an explicit unavailable status where applicable. Planned phases follow the five-phase plan
-(1 foundation · 2 similarity · 3 AI-writing · 4 reports and UI · 5 hardening and deployment). Phases
-2–5 have not been specified in this repository, so the phase assignments are proposals.
+Status legend: **Implemented**, meaning working and tested in this repository; **Experimental**,
+meaning working and tested but with documented accuracy limits that need wider evaluation;
+**Foundation**, meaning prerequisites exist but the feature itself does not; **Unavailable**, meaning
+the API reports an explicit unavailable status (never a number); **Blocked**, meaning it needs
+something outside the repository (a model, a licence, network access, legal review). Planned phases
+follow the five-phase plan (1 foundation · 2 similarity · 3 AI-writing · 4 reports and UI · 5
+hardening and deployment).
 
-| Capability | Phase 1 status | What exists now | API status when unavailable | Planned |
-|------------|----------------|-----------------|-----------------------------|---------|
-| AI-generated text detection | **Not implemented** | Qualifying-text policy (300–30,000 words, en/el), sentence spans and window-ready offsets, model registry with a validation gate | `AI_MODEL_UNAVAILABLE` | 3 |
-| AI-paraphrased text detection | **Not implemented** | Same foundation as above | `AI_MODEL_UNAVAILABLE` | 3 |
-| Plagiarism / similarity detection | **Not implemented** | Similarity normalization profiles with offset maps; bibliography-aware block typing; `source_repositories` table | `SIMILARITY_ENGINE_NOT_IMPLEMENTED` | 2 |
-| Internet source matching | **Not implemented** | None (requires a crawl/search provider and, given privacy defaults, explicit opt-in to external transmission) | `SIMILARITY_ENGINE_NOT_IMPLEMENTED` | 2+ |
-| Academic publication matching | **Not implemented** | `source_repositories` placeholder | `SIMILARITY_ENGINE_NOT_IMPLEMENTED` | 2+ |
-| Cross-document comparison (within an institution) | **Foundation** | Exact-duplicate detection by SHA-256 within the uploader's scope (409 `DUPLICATE_DOCUMENT`) | – | 2 |
-| Translated plagiarism detection | **Not implemented** | Per-block language identification and mixed-language detection | `TRANSLATED_MATCHING_NOT_IMPLEMENTED` | 2–3 |
-| Citation and quotation recognition | **Foundation** | Bibliography sections and entries are detected (en/el headings); footnotes extracted; quotation marks preserved in layer B | – | 2 |
-| Document integrity inspection | **Foundation** | Raw signals recorded during extraction: DOCX hidden/white text, tracked changes, macros; PDF missing/garbled text layers and image-only pages | `INTEGRITY_INSPECTION_NOT_IMPLEMENTED` | 4 |
-| Greek and English language support | **Implemented** (text processing) | Tokenization, segmentation (Greek question mark, ano teleia, abbreviations), normalization incl. polytonic text, language ID with a separate Greeklish label, cp1253/ISO-8859-7 decoding, Greek RTF codepages, Greek OCR when Tesseract `ell` is present | – | – |
-| PDF / DOCX / TXT / RTF / paste ingestion | **Implemented** | Content-based validation, sandboxed extraction, offsets preserved, originals retained | – | – |
-| OCR of scanned pages | **Implemented (optional)** | Tesseract adapter; capability detected at runtime; pages without OCR are reported, never presented as analysed | `OCR_UNAVAILABLE` / `OCR_DISABLED` | – |
-| Professional teacher dashboards | **Not implemented** | Minimal UI: login, document list, upload/paste with real progress, job status, text preview, deletion, capability status | – | 4 |
-| Interactive document reports | **Not implemented** | Data needed for highlighting exists (blocks/sentences with offsets) | `REPORTING_NOT_IMPLEMENTED` (service) | 4 |
-| Institutions, classrooms, assignments, pseudonymous students | **Implemented** (API) | CRUD subset via REST; UI not yet | – | 4 (UI) |
-| Local deployment | **Implemented** | CPU-only install; Docker Compose (images built and stack run end to end in development, except the OCR layer) | – | – |
-| Cloud deployment | **Foundation** | Stateless API/worker; storage abstraction ready for object storage | – | 5 |
+| Capability | Status after Phase 2 | What exists now | API status when unavailable | Planned |
+|------------|----------------------|-----------------|-----------------------------|---------|
+| AI-generated text detection | **Unavailable** | Qualifying-text policy, sentence spans, model registry with a validation gate | `AI_MODEL_UNAVAILABLE` | 3 |
+| AI-paraphrased text detection | **Unavailable** | Same foundation as above | `AI_MODEL_UNAVAILABLE` | 3 |
+| Plagiarism / similarity detection against **indexed** sources | **Implemented** | Repositories, sandboxed source ingestion, rolling-hash + robust winnowing index, verified exact matching with maximal extension, Smith–Waterman approximate matching, MinHash/LSH candidates, union scoring, attribution with alternates, reversible filters, report revisions (SIMILARITY_ENGINE.md) | – | – |
+| Coverage beyond the installation's own repositories | **Unavailable** | Coverage is exactly the indexed sources listed in each run; no global corpus | each run's `coverage` record | – |
+| Internet source matching | **Unavailable / blocked** | Provider interface and status only; no search adapter (needs a licensed provider, credentials, legal review and opt-in external transmission); SSRF-safe single-URL ingestion exists but is disabled by default | `INTERNET_SEARCH_NOT_CONFIGURED`, `URL_INGESTION_DISABLED` | later, after review |
+| Academic publication metadata | **Experimental** (opt-in) | OpenAlex and Crossref metadata adapters → metadata-only sources (never matched). CORE, Europe PMC, arXiv, DOAJ, Greek repositories: not implemented (hosts unreachable from the development environment) | `ACADEMIC_PROVIDER_DISABLED`, `…_NOT_IMPLEMENTED` | – |
+| Academic publication **full-text** matching | **Foundation** | Only for open-access full texts an operator uploads into a repository; no subscription content | – | – |
+| Cross-document comparison (submission↔submission, within class, cross-class, previous drafts, batch) | **Implemented** | Scoped comparisons; previous drafts labelled and excludable; self-comparison impossible | – | – |
+| Previous-submission repository | **Implemented** | Explicit indexing only, with a recorded authorization basis; passages hidden by default (`match_only`) | – | – |
+| Full-text source search (Greek/English, keyword/phrase) | **Implemented** | PostgreSQL tsvector + `ts_rank_cd` (not BM25), permission-filtered, snippet redaction | – | – |
+| Translated plagiarism detection (el↔en) | **Unavailable** | Stage recorded as unavailable; no local translation/embedding model; no external translation by default | `TRANSLATED_MATCHING_UNAVAILABLE` | 3+ (model needed) |
+| Semantic (paraphrase) candidate retrieval | **Unavailable** | `source_embeddings` table ready (REAL[]; pgvector not installable for the app role here) | `SEMANTIC_MODEL_UNAVAILABLE` | 3+ (model needed) |
+| Citation and quotation recognition | **Experimental** | Rule-based recognizers (APA/Harvard author–date, narrative, MLA, IEEE/Vancouver numeric, notes, DOI; Greek variants), quotation scanner (straight, curly, guillemets, „low-9“, block, nested), bibliography headings en/el; groups 1–5 with uncertainty (CITATION_RECOGNITION.md) | – | – |
+| Document integrity inspection | **Experimental** | Zero-width/bidi/format characters, unusual whitespace, replacement characters, UTS #39 confusables, mixed-script words, DOCX hidden/white/tiny text with rendering evidence; PDF rendering comparison not implemented | per-check `coverage` | 4 (PDF) |
+| Greek and English language support | **Implemented** | As Phase 1, plus accent-folded similarity tokens and Greek/English text-search configurations | – | – |
+| PDF / DOCX / TXT / RTF / paste ingestion | **Implemented** | Also used for source files | – | – |
+| OCR of scanned pages | **Implemented (optional)** | Tesseract adapter | `OCR_UNAVAILABLE` / `OCR_DISABLED` | – |
+| Professional teacher dashboards / interactive reports | **Not implemented** | Report data (offsets, passages, clusters, revisions) available via the API | – | 4 |
+| Institutions, classrooms, assignments, pseudonymous students | **Implemented** (API) | – | – | 4 (UI) |
+| Local deployment | **Implemented** | CPU-only; Docker Compose | – | – |
+| Cloud deployment | **Foundation** | Stateless API/worker; storage abstraction | – | 5 |
 | SSO / LMS integration | **Not implemented** | – | – | 5 |
+
+AcademicGuard does not reproduce any vendor's proprietary matching implementation, internal
+settings or databases; similarity percentages are not comparable with other products' numbers.
 
 ## Honesty guarantees enforced by tests
 
 * No endpoint returns a score, percentage or probability for an unavailable engine
   (`test_analyses_report_unavailable_engines_without_scores`).
+* A similarity run with nothing to compare against is `NOT_ELIGIBLE` (never 0%); zero eligible words
+  give `NO_ELIGIBLE_WORDS` with null percentages (`test_similarity_policy.py`).
+* Metadata-only sources are never searched or matched
+  (`test_metadata_only_imports_are_never_matched_and_provider_failures_are_reported`).
+* No evidence crosses institutions or repository scopes (`test_no_cross_institution_leakage_and_idor`).
 * Capability codes reflect the runtime state, e.g. OCR is reported as unavailable when the binary is missing
   (`test_capabilities_are_truthful`).
 * Scanned pages without OCR produce `PARTIAL` / `NO_EXTRACTABLE_TEXT` with a page-level

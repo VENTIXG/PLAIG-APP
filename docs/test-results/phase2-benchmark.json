@@ -1,0 +1,605 @@
+{
+  "generated_at": "2026-12-10T01:18:06Z",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-6.18.44-fc-v1478-x86_64-with-glibc2.39",
+    "cpu_count": 4
+  },
+  "ground_truth": "by construction (tests/fixtures/similarity_corpus.py); not detector output",
+  "indexing": {
+    "sources": 210,
+    "source_tokens": 83176,
+    "fingerprints": 32719,
+    "fingerprint_density": 0.3934,
+    "expected_density_2_over_w_plus_1": 0.4,
+    "seconds_per_source_upload_process_index": {
+      "median": 0.3475,
+      "p95": 0.3991
+    },
+    "relation_bytes": {
+      "source_fingerprints": 7102464,
+      "source_lsh_bands": 1703936,
+      "source_minhash": 327680,
+      "source_versions": 2260992,
+      "document_texts": 548864
+    },
+    "fingerprint_bytes_per_source": 33821,
+    "note": "times include upload, sandboxed extraction, processing and indexing (inline dispatch)"
+  },
+  "common_phrase": {
+    "phrase_words": 10,
+    "sources_containing_phrase": 200,
+    "max_hash_df": 100,
+    "high_frequency_hashes_skipped": 2,
+    "reported_union_words": 0,
+    "candidates_verified": 0,
+    "interpretation": "verified textual overlap with boilerplate; not counted as a detector error"
+  },
+  "authorization": {
+    "b_run_matched_own_repository": true,
+    "evidence_from_other_institution_in_b_run": 0,
+    "evidence_from_other_institution_in_a_runs": 0,
+    "a_cannot_read_b_run": true
+  },
+  "search": {
+    "requests": 55,
+    "median_seconds": 0.0198,
+    "p95_seconds": 0.0584,
+    "mrr_at_20": 0.6394,
+    "queries": [
+      {
+        "query": "molten rock",
+        "mode": "keyword",
+        "expected": "volcanoes",
+        "rank": 1,
+        "total": 80
+      },
+      {
+        "query": "printing press",
+        "mode": "keyword",
+        "expected": "printing",
+        "rank": null,
+        "total": 0
+      },
+      {
+        "query": "community gardens soil",
+        "mode": "keyword",
+        "expected": "gardens",
+        "rank": 5,
+        "total": 57
+      },
+      {
+        "query": "ελαιοτριβείο",
+        "mode": "keyword",
+        "expected": "elies",
+        "rank": 1,
+        "total": 1
+      },
+      {
+        "query": "ναυτιλία λιμάνια",
+        "mode": "keyword",
+        "expected": "nautilia",
+        "rank": 1,
+        "total": 1
+      },
+      {
+        "query": "memory sleep",
+        "mode": "keyword",
+        "expected": "sleep",
+        "rank": 4,
+        "total": 117
+      },
+      {
+        "query": "chess opening",
+        "mode": "keyword",
+        "expected": "chess",
+        "rank": 12,
+        "total": 106
+      },
+      {
+        "query": "satellite radar",
+        "mode": "keyword",
+        "expected": "volcanoes",
+        "rank": 2,
+        "total": 65
+      },
+      {
+        "query": "quiet pools",
+        "mode": "phrase",
+        "expected": "rivers",
+        "rank": 1,
+        "total": 2
+      },
+      {
+        "query": "movable letters",
+        "mode": "phrase",
+        "expected": "printing",
+        "rank": 1,
+        "total": 2
+      },
+      {
+        "query": "τον χειμώνα",
+        "mode": "phrase",
+        "expected": "elies",
+        "rank": 1,
+        "total": 1
+      }
+    ],
+    "ranking": "ts_rank_cd (PostgreSQL), not BM25",
+    "note": "distractors are random draws from the English corpus vocabulary, so query terms (and occasionally phrases) also occur in them by chance"
+  },
+  "cases": [
+    {
+      "case": "identical_rivers",
+      "note": "submission identical to a source",
+      "document_words": 95,
+      "truth_words": 95,
+      "reported_union_words": 95,
+      "reported_exact_words": 95,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 100.0,
+      "expected_similarity_by_construction": 100.0,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1741
+    },
+    {
+      "case": "identical_vyzantio",
+      "note": "submission identical to a source",
+      "document_words": 71,
+      "truth_words": 71,
+      "reported_union_words": 71,
+      "reported_exact_words": 71,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 100.0,
+      "expected_similarity_by_construction": 100.0,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1141
+    },
+    {
+      "case": "unrelated_en",
+      "note": "no shared passage",
+      "document_words": 108,
+      "truth_words": 0,
+      "reported_union_words": 0,
+      "reported_exact_words": 0,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 0.0,
+      "expected_similarity_by_construction": 0.0,
+      "word_precision": null,
+      "word_recall": null,
+      "boundary_error_words": [],
+      "char_offsets_exact": null,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1164
+    },
+    {
+      "case": "unrelated_el",
+      "note": "no shared passage",
+      "document_words": 74,
+      "truth_words": 0,
+      "reported_union_words": 0,
+      "reported_exact_words": 0,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 0.0,
+      "expected_similarity_by_construction": 0.0,
+      "word_precision": null,
+      "word_recall": null,
+      "boundary_error_words": [],
+      "char_offsets_exact": null,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1125
+    },
+    {
+      "case": "partial_copy_8w",
+      "note": "8 copied words",
+      "document_words": 116,
+      "truth_words": 8,
+      "reported_union_words": 8,
+      "reported_exact_words": 8,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 6.9,
+      "expected_similarity_by_construction": 6.9,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1265
+    },
+    {
+      "case": "partial_copy_12w",
+      "note": "12 copied words",
+      "document_words": 120,
+      "truth_words": 12,
+      "reported_union_words": 12,
+      "reported_exact_words": 12,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 10.0,
+      "expected_similarity_by_construction": 10.0,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1218
+    },
+    {
+      "case": "partial_copy_20w",
+      "note": "20 copied words",
+      "document_words": 128,
+      "truth_words": 20,
+      "reported_union_words": 20,
+      "reported_exact_words": 20,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 15.62,
+      "expected_similarity_by_construction": 15.62,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1449
+    },
+    {
+      "case": "partial_copy_40w",
+      "note": "40 copied words",
+      "document_words": 148,
+      "truth_words": 40,
+      "reported_union_words": 40,
+      "reported_exact_words": 40,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 27.03,
+      "expected_similarity_by_construction": 27.03,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1309
+    },
+    {
+      "case": "partial_copy_el_25w",
+      "note": "",
+      "document_words": 99,
+      "truth_words": 25,
+      "reported_union_words": 25,
+      "reported_exact_words": 25,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 25.25,
+      "expected_similarity_by_construction": 25.25,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.116
+    },
+    {
+      "case": "greek_accents_case",
+      "note": "accents removed and upper case",
+      "document_words": 104,
+      "truth_words": 30,
+      "reported_union_words": 30,
+      "reported_exact_words": 30,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 28.85,
+      "expected_similarity_by_construction": 28.85,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1564
+    },
+    {
+      "case": "two_sources_adjacent",
+      "note": "two passages from different sources, adjacent",
+      "document_words": 163,
+      "truth_words": 55,
+      "reported_union_words": 55,
+      "reported_exact_words": 55,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 33.74,
+      "expected_similarity_by_construction": 33.74,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0,
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1168
+    },
+    {
+      "case": "substitutions_every_9th",
+      "note": "every 9th word substituted (identical runs of 8)",
+      "document_words": 162,
+      "truth_words": 48,
+      "reported_union_words": 48,
+      "reported_exact_words": 48,
+      "reported_approximate_words": 48,
+      "filtered_similarity": 29.63,
+      "expected_similarity_by_construction": 29.63,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": null,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1425
+    },
+    {
+      "case": "substitutions_every_4th",
+      "note": "every 4th word substituted (identical runs of 3 < k=5): KNOWN LIMIT, not retrievable by the fingerprint index",
+      "document_words": 156,
+      "truth_words": 36,
+      "reported_union_words": 0,
+      "reported_exact_words": 0,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 0.0,
+      "expected_similarity_by_construction": 23.08,
+      "word_precision": null,
+      "word_recall": 0.0,
+      "boundary_error_words": [
+        null
+      ],
+      "char_offsets_exact": null,
+      "expected_sources_found": false,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1141
+    },
+    {
+      "case": "deletions_every_10th",
+      "note": "every 10th source word deleted",
+      "document_words": 162,
+      "truth_words": 54,
+      "reported_union_words": 54,
+      "reported_exact_words": 54,
+      "reported_approximate_words": 54,
+      "filtered_similarity": 33.33,
+      "expected_similarity_by_construction": 33.33,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1411
+    },
+    {
+      "case": "reordered_sentences",
+      "note": "sentences shuffled",
+      "document_words": 84,
+      "truth_words": 84,
+      "reported_union_words": 84,
+      "reported_exact_words": 84,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 100.0,
+      "expected_similarity_by_construction": 100.0,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.148
+    },
+    {
+      "case": "cited_quote",
+      "note": "quoted and cited; excluded by exclude_quoted",
+      "document_words": 135,
+      "truth_words": 20,
+      "reported_union_words": 20,
+      "reported_exact_words": 20,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 14.81,
+      "expected_similarity_by_construction": 14.81,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.132,
+      "quote_detected": true,
+      "citation_status": "cited_nearby",
+      "citation_association": "consistent",
+      "union_after_exclude_quoted": 0
+    },
+    {
+      "case": "missing_quotes",
+      "note": "copied without quotation",
+      "document_words": 128,
+      "truth_words": 20,
+      "reported_union_words": 20,
+      "reported_exact_words": 20,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 15.62,
+      "expected_similarity_by_construction": 15.62,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1247,
+      "match_groups": [
+        1
+      ]
+    },
+    {
+      "case": "mixed_language",
+      "note": "English passage in Greek text",
+      "document_words": 99,
+      "truth_words": 25,
+      "reported_union_words": 25,
+      "reported_exact_words": 25,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 25.25,
+      "expected_similarity_by_construction": 25.25,
+      "word_precision": 1.0,
+      "word_recall": 1.0,
+      "boundary_error_words": [
+        0
+      ],
+      "char_offsets_exact": true,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1345
+    },
+    {
+      "case": "translated_el_to_en",
+      "note": "English translation of a Greek source: translated matching is UNAVAILABLE",
+      "document_words": 144,
+      "truth_words": 0,
+      "reported_union_words": 0,
+      "reported_exact_words": 0,
+      "reported_approximate_words": 0,
+      "filtered_similarity": 0.0,
+      "expected_similarity_by_construction": 0.0,
+      "word_precision": null,
+      "word_recall": null,
+      "boundary_error_words": [],
+      "char_offsets_exact": null,
+      "expected_sources_found": true,
+      "primary_sources_correct": true,
+      "unexpected_sources_in_counted_evidence": 0,
+      "run_seconds": 0.1275,
+      "translated_stage": "TRANSLATED_MATCHING_UNAVAILABLE"
+    }
+  ],
+  "summary": {
+    "cases": 19,
+    "word_precision_micro": 1.0,
+    "word_recall_micro_all_cases": 0.944,
+    "word_recall_micro_excluding_known_limits": 1.0,
+    "known_limit_cases": [
+      "substitutions_every_4th",
+      "translated_el_to_en"
+    ],
+    "candidate_recall_expected_sources": 0.9412,
+    "approximate_word_precision": 1.0,
+    "score_equals_truth_cases": 18,
+    "char_offsets_exact_cases": [
+      14,
+      14
+    ],
+    "similarity_run_seconds": {
+      "median": 0.1275,
+      "max": 0.1741
+    },
+    "similarity_run_peak_python_bytes": 385545,
+    "corpus_sources": 210
+  },
+  "lsh_detection_vs_theory": [
+    {
+      "jaccard": 0.1,
+      "trials": 400,
+      "detected_rate": 0.007,
+      "theoretical": 0.003
+    },
+    {
+      "jaccard": 0.2,
+      "trials": 400,
+      "detected_rate": 0.07,
+      "theoretical": 0.05
+    },
+    {
+      "jaccard": 0.3,
+      "trials": 400,
+      "detected_rate": 0.228,
+      "theoretical": 0.229
+    },
+    {
+      "jaccard": 0.4,
+      "trials": 400,
+      "detected_rate": 0.525,
+      "theoretical": 0.564
+    },
+    {
+      "jaccard": 0.5,
+      "trials": 400,
+      "detected_rate": 0.86,
+      "theoretical": 0.873
+    },
+    {
+      "jaccard": 0.6,
+      "trials": 400,
+      "detected_rate": 0.993,
+      "theoretical": 0.988
+    },
+    {
+      "jaccard": 0.8,
+      "trials": 400,
+      "detected_rate": 1.0,
+      "theoretical": 1.0
+    }
+  ]
+}

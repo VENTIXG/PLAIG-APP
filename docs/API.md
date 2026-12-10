@@ -74,7 +74,7 @@ responses `Cache-Control: no-store` and `Content-Security-Policy: default-src 'n
 | GET | `/documents/{id}/qualification` | Layer E assessment and segments. Includes a `note` that eligibility is a policy, not an analysis. |
 | GET | `/documents/{id}/original` | The unmodified original file (`Content-Disposition: attachment` with an RFC 5987 filename). Audited. |
 | GET | `/documents/{id}/analyses` | Engine statuses and recorded runs. |
-| POST | `/documents/{id}/analyses` | `{engines: [ai_writing, similarity, translated_similarity, integrity]}`. Records runs with status `MODEL_UNAVAILABLE` / `NOT_IMPLEMENTED` and `result_summary: null`. **No score is ever returned.** |
+| POST | `/documents/{id}/analyses` | `{engines: [ai_writing, similarity, translated_similarity, integrity]}`. Since Phase 2: `similarity` queues a run with the default scope (every repository the caller may match against) and returns its id in `similarity_run_ids`; if it cannot run, a run with status `NOT_ELIGIBLE` and `status_reason` = the error code (e.g. `NO_COMPARISON_TARGETS`, `DOCUMENT_NOT_PROCESSED`) is recorded. `integrity` runs immediately. `ai_writing` and `translated_similarity` are recorded as `MODEL_UNAVAILABLE` with `result_summary: null`. **An unavailable engine never returns a score.** |
 
 ### Jobs
 | Method | Path | Notes |
@@ -84,11 +84,57 @@ responses `Cache-Control: no-store` and `Content-Security-Policy: default-src 'n
 | POST | `/jobs/{id}/retry` | FAILED or CANCELLED only (409 `JOB_NOT_RETRYABLE`); limited by `AG_JOB_MAX_MANUAL_RETRIES` (409 `RETRY_LIMIT_REACHED`). |
 
 Job statuses: `QUEUED, RUNNING, COMPLETED, PARTIAL, FAILED, CANCELLED`.
-Stages: `VALIDATE, EXTRACT, STRUCTURE, QUALIFY, PERSIST`.
+Job types: `DOCUMENT_PROCESSING` (stages `VALIDATE, EXTRACT, STRUCTURE, QUALIFY, PERSIST`),
+`SOURCE_INDEXING` (`LOAD_TEXT, TOKENIZE, FINGERPRINT, MINHASH, PERSIST_INDEX`) and
+`SIMILARITY_ANALYSIS` (the 16 stages in SIMILARITY_ENGINE.md §2). Each stage is recorded with its real
+status: `completed`, `skipped` or `unavailable`.
 Job error codes include the document-processing codes (`MALFORMED_DOCUMENT`,
 `PASSWORD_PROTECTED`, `RESOURCE_LIMIT_EXCEEDED`, `PAGE_LIMIT_EXCEEDED`, `EXTRACTION_TIMEOUT`,
 `EXTRACTION_SANDBOX_FAILURE`, `TEXT_ENCODING_UNDETECTED`, …), plus `NO_EXTRACTABLE_TEXT`,
 `WORKER_LOST` and `INTERNAL_ERROR`.
+
+### Repositories and permissions (Phase 2)
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/repositories` | `{name, repository_type, scope, institution_id?, classroom_id?, description?, passage_visibility?, retention_days?}`. Types: `teacher_reference, previous_submissions, institution_owned, open_access_research, public_domain, licensed_web`. Scopes: `institution` (institution admin only, 403 otherwise), `classroom` (classroom owner or admin), `owner`. `previous_submissions` defaults to `passage_visibility=match_only`. |
+| GET | `/repositories?institution_id` | Repositories the caller may match against, with `can_manage` and `can_view_passages`. |
+| GET / PATCH / DELETE | `/repositories/{id}` | PATCH: name, description, passage_visibility, retention_days, status (`active`/`archived`). DELETE removes sources, stored files, fingerprints, LSH bands, search vectors and matches; affected runs become `stale`. |
+| GET | `/repositories/{id}/stats` | Versions by indexing status, fingerprint rows, distinct hashes, most frequent hashes, high-frequency threshold. |
+| POST | `/repositories/{id}/reindex` | 202 `{job_ids}`. |
+| GET / POST | `/repositories/{id}/permissions` | Managers only (403). POST `{permission: match|view, classroom_id | user_id}`. |
+| DELETE | `/repositories/{id}/permissions/{permission_id}` | 204. |
+
+### Sources (Phase 2)
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/repositories/{id}/sources` | `multipart/form-data`: `file` + optional `title, author, url, doi, publication_date (YYYY[-MM[-DD]]), license, original_language, source_kind, allow_duplicate`. Processed in the extraction sandbox, then indexed. Metadata is stored only as supplied (`metadata_provenance`). 409 `DUPLICATE_SOURCE` for a byte-identical file in the repository. |
+| POST | `/repositories/{id}/sources/url` | `{url, …metadata}`. 503 `URL_INGESTION_DISABLED` unless enabled. Fetch errors (422): `URL_INVALID`, `URL_SCHEME_NOT_ALLOWED`, `URL_CREDENTIALS_NOT_ALLOWED`, `URL_PORT_NOT_ALLOWED`, `URL_DNS_FAILED`, `URL_ADDRESS_NOT_ALLOWED` (private, loopback, link-local, CGNAT, ULA, mapped or documentation ranges, also after redirects), `URL_TOO_MANY_REDIRECTS`, `URL_RESPONSE_TOO_LARGE`, `URL_CONTENT_TYPE_NOT_ALLOWED`, `ACCESS_RESTRICTED` (401/402/403/407/451: never bypassed), `URL_FETCH_FAILED`, `NO_EXTRACTABLE_TEXT`. |
+| POST | `/repositories/{id}/index-submissions` | `{authorization_basis, document_ids? | assignment_id?}`. Only into `previous_submissions` (422 `REPOSITORY_TYPE_MISMATCH`); 422 `AUTHORIZATION_BASIS_REQUIRED`. Submissions are never indexed automatically. |
+| POST | `/repositories/{id}/imports` | `{provider: openalex|crossref, query, limit}` → metadata-only sources. 503 `ACADEMIC_PROVIDER_DISABLED` / `PROVIDER_UNAVAILABLE`; 502 `PROVIDER_HTTP_ERROR`, `PROVIDER_BAD_RESPONSE`, `PROVIDER_RESPONSE_TOO_LARGE`, `PROVIDER_URL_INVALID`. |
+| GET | `/repositories/{id}/sources?limit&offset` | `SourceList` with the latest version's indexing status. |
+| GET / PATCH / DELETE | `/sources/{id}` | DELETE removes the source, its stored file (if it was uploaded as a source) and all derived index data. |
+| GET | `/sources/{id}/text` | Layer-B text, only where the caller may view passages; otherwise 404. |
+| POST | `/sources/{id}/reindex` | 202 `{job_ids}`. |
+| GET | `/search/sources?q&mode=keyword|phrase&language=el|en&repository_id&limit≤50&offset` | PostgreSQL full-text search over indexed full-text sources the caller can access; `ts_rank_cd` ranking; snippets only where passages may be viewed (`snippet_redacted`). |
+
+### Similarity (Phase 2)
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/documents/{id}/similarity` | `{search_repositories=true, repository_ids?, compare_document_ids?, compare_assignment_submissions=false, compare_classroom_ids?, include_previous_drafts=true, filters?}` → 202 `SimilarityRunOut` (status `QUEUED` unless processed inline). 409 `DOCUMENT_NOT_PROCESSED`; 422 `NO_COMPARISON_TARGETS`, `TOO_MANY_COMPARISONS`, `NOT_A_SUBMISSION`, `INVALID_FILTERS`; 404 for any repository or document outside the caller's scope. |
+| GET | `/documents/{id}/similarity` | Runs of all versions of the document. |
+| GET | `/similarity/runs/{id}` | Run with params, scope, coverage, stats and the latest report revision. `stale=true` when evidence it relied on was deleted. |
+| GET | `/similarity/runs/{id}/matches?limit≤500&offset&include_passages` | Raw evidence (unfiltered). Each match: kind (`exact`/`approximate`), both offsets and token intervals, matched words, method, verification, quote/citation status and association, group 1–5, source metadata. With `include_passages=true`: `document_passage` and `source_passage` (null + `source_passage_redacted=true` when the caller may not view it). |
+| GET | `/similarity/runs/{id}/matches/{match_id}` | One match with passages (subject to redaction). |
+| GET / POST | `/similarity/runs/{id}/revisions` | POST `{filters, reason?}` computes a new revision from the unchanged raw evidence (409 `RUN_NOT_COMPLETED`). |
+| POST | `/assignments/{id}/similarity/batch` | `{compare_within_assignment=true, search_repositories=true}` → one run per processed submission. |
+| GET / PUT | `/assignments/{id}/similarity/filters` | Default filters for new runs of the assignment's submissions (PUT: classroom managers). |
+| GET | `/similarity/coverage` | Which providers are configured / unavailable, URL ingestion state and the coverage statement. |
+
+### Citations and integrity (Phase 2)
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/documents/{id}/citations` | Rule-based citation, quotation and bibliography annotations with layer-B offsets and confidence. |
+| POST / GET | `/documents/{id}/integrity` | Run / read the integrity inspection: flags with code, offsets, evidence, explanation and `legitimate_explanations`, plus per-check coverage. 409 `DOCUMENT_NOT_PROCESSED`; GET 404 `NO_INSPECTION`. |
 
 ### System
 | Method | Path | Notes |
@@ -102,10 +148,24 @@ Job error codes include the document-processing codes (`MALFORMED_DOCUMENT`,
 `GREEK_TOKENIZATION_AVAILABLE`, `ENGLISH_TOKENIZATION_AVAILABLE`,
 `LANGUAGE_IDENTIFICATION_AVAILABLE`, one of `OCR_AVAILABLE` / `OCR_UNAVAILABLE` /
 `OCR_LANGUAGE_UNAVAILABLE` / `OCR_DISABLED` (detected at runtime), `AI_MODEL_UNAVAILABLE`,
-`SIMILARITY_ENGINE_NOT_IMPLEMENTED`, `TRANSLATED_MATCHING_NOT_IMPLEMENTED`,
-`INTEGRITY_INSPECTION_NOT_IMPLEMENTED` and `EXTERNAL_TRANSMISSION_DISABLED`.
+`SIMILARITY_ENGINE_AVAILABLE` (Phase 2), `TRANSLATED_MATCHING_UNAVAILABLE`, `SEMANTIC_MODEL_UNAVAILABLE`,
+`INTEGRITY_INSPECTION_AVAILABLE` (Phase 2), `INTERNET_SEARCH_NOT_CONFIGURED`, per academic provider
+`OPENALEX_ACADEMIC_PROVIDER_DISABLED` / `…_ACADEMIC_METADATA_AVAILABLE` (likewise `CROSSREF_…`) and
+`CORE_/EUROPE_PMC_/ARXIV_/DOAJ_/GREEK_REPOSITORIES_ACADEMIC_PROVIDER_NOT_IMPLEMENTED`,
+`URL_INGESTION_DISABLED` / `URL_INGESTION_ENABLED` and `EXTERNAL_TRANSMISSION_DISABLED`.
 For status-style codes, `available` states whether the named condition is in effect.
 For example, `EXTERNAL_TRANSMISSION_DISABLED` with `available: true` means the safeguard is active.
+
+### Phase 2 error codes
+
+`DUPLICATE_SOURCE`, `REPOSITORY_ARCHIVED`, `INVALID_REPOSITORY_TYPE`, `INVALID_REPOSITORY_SCOPE`,
+`INSTITUTION_REQUIRED`, `INVALID_SOURCE_KIND`, `REPOSITORY_TYPE_MISMATCH`, `AUTHORIZATION_BASIS_REQUIRED`,
+`URL_INGESTION_DISABLED`, the fetch codes above, `ACADEMIC_PROVIDER_DISABLED`, `UNKNOWN_PROVIDER`,
+the provider codes above, `NO_FULL_TEXT`,
+`DOCUMENT_NOT_PROCESSED`, `NOT_A_SUBMISSION`, `NO_COMPARISON_TARGETS`, `TOO_MANY_COMPARISONS`,
+`INVALID_FILTERS`, `RUN_NOT_COMPLETED`, `NO_INSPECTION`. Job error codes: `SIMILARITY_RUN_MISSING`,
+`DOCUMENT_TEXT_MISSING`, `FINGERPRINT_CONFIG_CHANGED`, `SOURCE_VERSION_MISSING`, `SOURCE_TEXT_MISSING`.
+Source-version `indexing_error`: `BELOW_SHINGLE_LENGTH`, `NO_TOKENS`, or the processing job's error code.
 
 ## 4. Data contracts for later phases
 
