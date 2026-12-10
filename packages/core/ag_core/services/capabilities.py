@@ -10,7 +10,7 @@ from ag_docproc.ocr import TesseractOcr
 from ag_integrity import engine_status as integrity_status
 from ag_language import SUPPORTED_TOKENIZATION_LANGUAGES
 from ag_similarity import engine_status as similarity_status
-from ag_similarity import translated_engine_status
+from ag_similarity import semantic_engine_status, translated_engine_status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -55,6 +55,18 @@ def list_capabilities(db: Session | None) -> list[Capability]:
     caps.append(Capability(sim.code, sim.available, "similarity", sim.reason))
     tr = translated_engine_status()
     caps.append(Capability(tr.code, tr.available, "similarity", tr.reason))
+    sem = semantic_engine_status()
+    caps.append(Capability(sem.code, sem.available, "similarity", sem.reason))
+    from .provider_status import provider_statuses
+    for ps in provider_statuses():
+        if ps["kind"] == "academic_metadata":
+            caps.append(Capability(f"{ps['provider'].upper()}_{ps['code']}", ps["available"], "sources",
+                                   ps["reason"]))
+        elif ps["kind"] == "internet_search":
+            caps.append(Capability(ps["code"], ps["available"], "sources", ps["reason"]))
+    caps.append(Capability("URL_INGESTION_ENABLED" if s.source_url_ingestion_enabled else "URL_INGESTION_DISABLED",
+                           s.source_url_ingestion_enabled, "sources",
+                           "operator-enabled fetching of single public web pages into a repository"))
     integ = integrity_status()
     caps.append(Capability(integ.code, integ.available, "integrity", integ.reason))
     caps.append(Capability("EXTERNAL_TRANSMISSION_DISABLED" if not s.external_transmission_enabled

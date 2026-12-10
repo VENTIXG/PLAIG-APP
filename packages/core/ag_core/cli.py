@@ -91,12 +91,15 @@ def recover_jobs() -> None:
 @app.command("apply-retention")
 def apply_retention() -> None:
     from .db import session_scope
-    from .services import documents
+    from .services import documents, repositories
 
     with session_scope() as db:
         deleted = documents.apply_retention(db)
+    with session_scope() as db:
+        sources = repositories.apply_repository_retention(db)
     purged = documents.purge_storage()
-    typer.echo(f"deleted documents: {len(deleted)}; purged storage objects: {purged}")
+    typer.echo(f"deleted documents: {len(deleted)}; deleted repository sources: {len(sources)}; "
+               f"purged storage objects: {purged}")
 
 
 @app.command("purge-storage")
@@ -116,6 +119,70 @@ def delete_document(document_id: uuid.UUID) -> None:
         keys = documents.delete_document(db, None, document_id, reason="operator_request")
     documents.purge_storage(keys)
     typer.echo(f"deleted document {document_id}")
+
+
+@app.command("import-sources")
+def import_sources(
+    repository_id: uuid.UUID = typer.Option(..., help="target repository"),
+    directory: str = typer.Option(..., help="directory with PDF/DOCX/TXT/RTF files (not recursive)"),
+    as_user: str = typer.Option(..., "--as-user", help="e-mail of the member performing the import"),
+    manifest: str | None = typer.Option(None, help="optional JSON-lines file: {\"file\": name, \"title\": ..., "
+                                                   "\"author\": ..., \"url\": ..., \"publication_date\": ..., "
+                                                   "\"license\": ..., \"source_kind\": ...}"),
+) -> None:
+    """Batch-add source files to a repository with the same validation, sandboxed extraction,
+    authorization and duplicate detection as the upload API. Metadata comes only from the manifest."""
+    import json
+    from pathlib import Path
+
+    from .authz import load_principal
+    from .db import session_scope
+    from .dispatch import dispatch_job
+    from .errors import AppError
+    from .models import User
+    from .services import repositories
+    from .storage import get_storage
+
+    meta_by_file: dict[str, dict] = {}
+    if manifest:
+        for line in Path(manifest).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                meta_by_file[str(row.pop("file"))] = row
+    root = Path(directory)
+    files = sorted(f for f in root.iterdir() if f.is_file() and not f.is_symlink())
+    ok = failed = 0
+    for f in files:
+        try:
+            with session_scope() as db:
+                user = db.execute(select(User).where(User.email == as_user.lower())).scalar_one_or_none()
+                if user is None:
+                    typer.echo("unknown user", err=True)
+                    raise typer.Exit(2)
+                p = load_principal(db, user)
+                fields = {k: v for k, v in meta_by_file.get(f.name, {}).items()
+                          if k in ("title", "author", "url", "doi", "publication_date", "license",
+                                   "original_language", "source_kind")}
+                meta = repositories.SourceMetadata(**fields)
+                with f.open("rb") as fh, get_storage().stage_stream(iter(lambda: fh.read(1 << 16), b""),
+                                                                   max_bytes=_max_upload()) as staged:
+                    res = repositories.add_source_file(db, p, repository_id, staged, filename=f.name,
+                                                       declared_mime=None, meta=meta)
+                job_id = res.job.id if res.job else None
+            if job_id:
+                dispatch_job(job_id)
+            ok += 1
+            typer.echo(f"added {f.name}")
+        except AppError as exc:
+            failed += 1
+            typer.echo(f"skipped {f.name}: {exc.code}", err=True)
+    typer.echo(f"added: {ok}; skipped: {failed}")
+
+
+def _max_upload() -> int:
+    from .config import get_settings
+
+    return get_settings().max_upload_bytes
 
 
 if __name__ == "__main__":

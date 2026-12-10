@@ -217,26 +217,33 @@ def test_broker_outage_leaves_job_queued(world, make_client, fx, monkeypatch):
 
 
 def test_analyses_report_unavailable_engines_without_scores(world, make_client, fx, db):
+    """Phase 2 update: similarity and integrity are now available engines. Unavailable engines
+    (AI writing, translated matching) still produce runs with a status and no result; similarity
+    with nothing to compare against is NOT_ELIGIBLE with a reason code, never 0%."""
     api = make_client("teacher.a@example.test")
     doc = api.upload(fx("prose_300.txt"), mime="text/plain").json()
     g = api.get(f"/api/v1/documents/{doc['id']}/analyses").json()
     codes = {e["engine"]: e["code"] for e in g["engines"]}
-    assert codes == {"ai_writing": "AI_MODEL_UNAVAILABLE", "similarity": "SIMILARITY_ENGINE_NOT_IMPLEMENTED",
-                     "translated_similarity": "TRANSLATED_MATCHING_NOT_IMPLEMENTED",
-                     "integrity": "INTEGRITY_INSPECTION_NOT_IMPLEMENTED"}
-    assert all(e["available"] is False for e in g["engines"])
-    r = api.post(f"/api/v1/documents/{doc['id']}/analyses", json={"engines": ["ai_writing", "similarity"]})
+    assert codes == {"ai_writing": "AI_MODEL_UNAVAILABLE", "similarity": "SIMILARITY_ENGINE_AVAILABLE",
+                     "translated_similarity": "TRANSLATED_MATCHING_UNAVAILABLE",
+                     "integrity": "INTEGRITY_INSPECTION_AVAILABLE"}
+    avail = {e["engine"]: e["available"] for e in g["engines"]}
+    assert avail == {"ai_writing": False, "similarity": True, "translated_similarity": False, "integrity": True}
+    r = api.post(f"/api/v1/documents/{doc['id']}/analyses",
+                 json={"engines": ["ai_writing", "similarity", "translated_similarity"]})
     assert r.status_code == 200
     runs = {x["engine"]: x for x in r.json()["runs"]}
     assert runs["ai_writing"]["status"] == "MODEL_UNAVAILABLE"
-    assert runs["similarity"]["status"] == "NOT_IMPLEMENTED"
+    assert runs["translated_similarity"]["status"] == "MODEL_UNAVAILABLE"
+    # teacher A has no repositories and selected no documents: nothing to compare against
+    assert runs["similarity"]["status"] == "NOT_ELIGIBLE"
+    assert runs["similarity"]["status_reason"] == "NO_COMPARISON_TARGETS"
     assert all(x["result_summary"] is None for x in runs.values())
-    # no numeric result of any kind is present
     for x in runs.values():
         assert set(x) == {"id", "engine", "status", "status_reason", "engine_version", "result_summary",
                           "created_at"}
     assert "%" not in r.text
-    assert db.scalar(select(func.count()).select_from(AnalysisRun)) == 2
+    assert db.scalar(select(func.count()).select_from(AnalysisRun)) == 3
 
 
 def test_capabilities_are_truthful(world, make_client, monkeypatch):
@@ -249,7 +256,11 @@ def test_capabilities_are_truthful(world, make_client, monkeypatch):
         assert caps[code]["available"] is True
     assert caps["OCR_UNAVAILABLE"]["available"] is False
     assert caps["AI_MODEL_UNAVAILABLE"]["available"] is False
-    assert caps["SIMILARITY_ENGINE_NOT_IMPLEMENTED"]["available"] is False
+    assert caps["SIMILARITY_ENGINE_AVAILABLE"]["available"] is True
+    assert caps["SEMANTIC_MODEL_UNAVAILABLE"]["available"] is False
+    assert caps["TRANSLATED_MATCHING_UNAVAILABLE"]["available"] is False
+    assert caps["INTERNET_SEARCH_NOT_CONFIGURED"]["available"] is False
+    assert caps["URL_INGESTION_DISABLED"]["available"] is False
     assert "EXTERNAL_TRANSMISSION_ENABLED" not in caps  # the privacy safeguard is in effect
 
 

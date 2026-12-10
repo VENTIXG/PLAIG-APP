@@ -229,7 +229,20 @@ def delete_document(db: Session, p: Principal | None, document_id: uuid.UUID, *,
         if db.execute(select(StorageDeletion).where(StorageDeletion.storage_key == key)).scalar_one_or_none() is None:
             db.add(StorageDeletion(storage_key=key))
     institution_id = doc.institution_id
+    # Similarity evidence derived from this document (as an indexed source or as a compared
+    # document) cascades away with it; the runs that relied on it are marked stale.
+    from ..models import Source
+    from .repositories import mark_runs_stale
+    origin_sources = db.execute(select(Source.id, Source.repository_id).where(Source.origin_document_id == doc.id)
+                                ).all()
+    mark_runs_stale(db, source_ids=[sid for sid, _ in origin_sources], compared_version_ids=version_ids,
+                    reason="evidence_deleted")
     db.execute(delete(Document).where(Document.id == doc.id))
+    if origin_sources:
+        from .indexing import refresh_repository_counts
+        db.flush()
+        for repo_id in {rid for _, rid in origin_sources}:
+            refresh_repository_counts(db, repo_id)
     audit.record(db, "document.delete", actor_id=p.id if p else None, institution_id=institution_id,
                  target_type="document", target_id=document_id, request_id=request_id,
                  details={"reason": reason, "versions": len(version_ids)})

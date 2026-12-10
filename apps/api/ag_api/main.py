@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .routers import admin, auth, documents, jobs, me, system, teaching
+from .routers import admin, auth, documents, jobs, me, repositories, similarity, system, teaching
 
 log = logging.getLogger("academicguard.api")
 API_PREFIX = "/api/v1"
@@ -93,7 +93,8 @@ def create_app() -> FastAPI:
                       extra={"request_id": getattr(request.state, "request_id", None)})
         return _error(500, "INTERNAL_ERROR", "An internal error occurred", request)
 
-    for r in (auth.router, me.router, admin.router, teaching.router, documents.router, jobs.router, system.router):
+    for r in (auth.router, me.router, admin.router, teaching.router, documents.router, jobs.router, system.router,
+              repositories.router, similarity.router):
         app.include_router(r, prefix=API_PREFIX)
 
     @app.get("/health", include_in_schema=False)

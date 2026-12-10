@@ -292,21 +292,52 @@ def get_analyses(document_id: uuid.UUID, db: Session = Depends(get_db),
 @router.post("/{document_id}/analyses", response_model=schemas.AnalysesOut)
 def request_analyses(document_id: uuid.UUID, body: schemas.AnalysisRequest, request: Request,
                      db: Session = Depends(get_db), principal: Principal = Depends(current_principal)):
-    """Request analyses. Each requested engine is recorded as a run whose status states the real
-    outcome (e.g. MODEL_UNAVAILABLE, NOT_IMPLEMENTED); ``result_summary`` stays null."""
+    """Request analyses. Available engines run (similarity is queued as a job with default scope:
+    every repository the caller may match against; integrity runs immediately). Unavailable
+    engines are recorded as runs whose status states the real outcome (MODEL_UNAVAILABLE, ...)
+    with ``result_summary`` null. Similarity that cannot run (e.g. no accessible repository) is
+    recorded as NOT_ELIGIBLE with the reason code — never as 0%."""
+    from ag_core.errors import Conflict
+    from ag_core.services import integrity as integrity_service
+    from ag_core.services import similarity as sim_service
+
     doc = get_document(db, principal, document_id)
     v = document_service.latest_version(db, doc.id)
     statuses = _engine_statuses(db)
+    rid = request_id(request)
+    jobs = []
+    sim_runs = []
     for engine in dict.fromkeys(body.engines):
         st = statuses[AnalysisEngine(engine)]
-        if st.available:  # pragma: no cover - no engine is available in Phase 1
-            raise ValidationFailed("engine execution is not wired in this build")
+        if st.available and engine == AnalysisEngine.SIMILARITY:
+            try:
+                run, job = sim_service.create_run(db, principal, doc.id, request_id=rid)
+                jobs.append(job.id)
+                sim_runs.append(run.id)
+            except (Conflict, ValidationFailed) as exc:
+                db.add(AnalysisRun(document_version_id=v.id, engine=engine, engine_version=st.engine_version,
+                                   status=AnalysisRunStatus.NOT_ELIGIBLE, status_reason=exc.code,
+                                   result_summary=None, requested_by_user_id=principal.id))
+            continue
+        if st.available and engine == AnalysisEngine.INTEGRITY:
+            try:
+                integrity_service.run_inspection(db, principal, doc.id, request_id=rid)
+            except Conflict as exc:
+                db.add(AnalysisRun(document_version_id=v.id, engine=engine, engine_version=st.engine_version,
+                                   status=AnalysisRunStatus.NOT_ELIGIBLE, status_reason=exc.code,
+                                   result_summary=None, requested_by_user_id=principal.id))
+            continue
         status = (AnalysisRunStatus.MODEL_UNAVAILABLE if st.status == "MODEL_UNAVAILABLE"
                   else AnalysisRunStatus.NOT_IMPLEMENTED)
         db.add(AnalysisRun(document_version_id=v.id, engine=engine, status=status, status_reason=st.reason,
                            result_summary=None, requested_by_user_id=principal.id))
     audit.record(db, "analysis.request", actor_id=principal.id, institution_id=doc.institution_id,
-                 target_type="document", target_id=doc.id, request_id=request_id(request),
+                 target_type="document", target_id=doc.id, request_id=rid,
                  details={"engines": list(dict.fromkeys(body.engines))})
     db.commit()
-    return get_analyses(document_id, db, principal)
+    for job_id in jobs:
+        dispatch_job(job_id)
+    db.expire_all()
+    out = get_analyses(document_id, db, principal)
+    out.similarity_run_ids = sim_runs
+    return out

@@ -587,8 +587,9 @@ def _sync_dependents(db: Session, job: AnalysisJob, status: str) -> None:
                 run.error_code = job.error_code
     elif job.job_type == JobType.SOURCE_INDEXING:
         from ..models import IndexingStatus, SourceVersion
+        from .indexing import source_version_id_of
         for sv in db.execute(select(SourceVersion).where(
-                SourceVersion.document_version_id == job.document_version_id)).scalars():
+                SourceVersion.id == source_version_id_of(job.idempotency_key))).scalars():
             if sv.indexing_status in (IndexingStatus.PENDING, IndexingStatus.INDEXING):
                 sv.indexing_status = IndexingStatus.FAILED if status == JobStatus.FAILED else IndexingStatus.PENDING
                 sv.indexing_error = job.error_code
@@ -602,8 +603,9 @@ def _requeue_dependents(db: Session, job: AnalysisJob) -> None:
             run.error_code = None
     elif job.job_type == JobType.SOURCE_INDEXING:
         from ..models import IndexingStatus, SourceVersion
+        from .indexing import source_version_id_of
         for sv in db.execute(select(SourceVersion).where(
-                SourceVersion.document_version_id == job.document_version_id)).scalars():
+                SourceVersion.id == source_version_id_of(job.idempotency_key))).scalars():
             if sv.indexing_status == IndexingStatus.FAILED:
                 sv.indexing_status = IndexingStatus.PENDING
                 sv.indexing_error = None

@@ -91,6 +91,18 @@ def create_indexing_job(db: Session, sv: SourceVersion, institution_id: uuid.UUI
     return job
 
 
+def source_version_id_of(idempotency_key: str | None) -> uuid.UUID | None:
+    """Indexing jobs carry their source version in the idempotency key (``index:<sv id>:<nonce>``);
+    one document version can back source versions in several repositories."""
+    parts = (idempotency_key or "").split(":")
+    if len(parts) >= 2 and parts[0] == "index":
+        try:
+            return uuid.UUID(parts[1])
+        except ValueError:
+            return None
+    return None
+
+
 def after_processing(processing_job_id: uuid.UUID) -> list[uuid.UUID]:
     """Called after a document-processing job finished successfully: source files proceed to
     indexing. Returns the indexing job ids to dispatch (after this transaction commits)."""
@@ -141,10 +153,9 @@ def run_indexing_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcome:
     try:
         st.begin("LOAD_TEXT")
         with session_scope() as db:
-            sv = db.execute(select(SourceVersion).where(
-                SourceVersion.document_version_id == ctx["version_id"]).order_by(SourceVersion.created_at.desc())
-            ).scalars().first()
-            if sv is None:
+            sv_key = source_version_id_of(ctx.get("idempotency_key"))
+            sv = db.get(SourceVersion, sv_key) if sv_key else None
+            if sv is None or sv.document_version_id != ctx["version_id"]:
                 raise JobError("SOURCE_VERSION_MISSING", "source version no longer exists")
             src = db.get(Source, sv.source_id)
             version = db.get(DocumentVersion, ctx["version_id"])
@@ -237,6 +248,7 @@ def run_indexing_job(job_id: uuid.UUID, worker_id: str = "local") -> JobOutcome:
             src.fulltext_available = sv.indexing_status in (IndexingStatus.INDEXED, IndexingStatus.DUPLICATE)
             if src.original_language is None and language:
                 src.original_language = (language or {}).get("primary_language")
+            db.flush()
             refresh_repository_counts(db, repo_id)
             db.execute(update(SourceRepository).where(SourceRepository.id == repo_id).values(
                 last_indexed_at=utcnow()))

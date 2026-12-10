@@ -78,3 +78,40 @@ def test_worker_processes_uploaded_documents(world, make_client, fx, celery_work
     job2, _ = _wait(api, r2.json()["job"]["id"])
     assert job2["status"] == "FAILED" and job2["error"]["code"] == "MALFORMED_DOCUMENT"
     assert celery_worker.poll() is None  # a malformed document does not crash the worker
+
+
+def test_worker_indexes_sources_and_runs_similarity(world, make_client, celery_worker, tmp_path):
+    """Source upload -> processing job -> indexing follow-up -> similarity job, all via Redis/Celery."""
+    from tests.fixtures import similarity_corpus as C
+
+    admin = make_client("admin.a@example.test")
+    repo = admin.post("/api/v1/repositories", json={"name": "Refs", "repository_type": "institution_owned",
+                                                    "scope": "institution"}).json()
+    p = tmp_path / "src.txt"
+    p.write_text(C.EN["rivers"], encoding="utf-8")
+    with open(p, "rb") as fh:
+        src = admin.post(f"/api/v1/repositories/{repo['id']}/sources",
+                         files={"file": ("src.txt", fh, "text/plain")}).json()
+    job, _ = _wait(admin, src["processing_job_id"])
+    assert job["status"] == "COMPLETED"
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        s = admin.get(f"/api/v1/sources/{src['id']}").json()
+        if s["latest_version"]["indexing_status"] not in ("pending", "indexing"):
+            break
+        time.sleep(0.3)
+    assert s["latest_version"]["indexing_status"] == "indexed"
+
+    t = make_client("teacher.a@example.test")
+    text, span, n = C.insert_passage(C.FILLER_EN, C.EN["rivers"], 0, 30, 10)
+    q = tmp_path / "sub.txt"
+    q.write_text(text, encoding="utf-8")
+    doc = t.upload(q, mime="text/plain").json()
+    _wait(t, doc["job"]["id"])
+    run = t.post(f"/api/v1/documents/{doc['id']}/similarity", json={}).json()
+    assert run["status"] == "QUEUED"  # returned before matching: nothing is pretended
+    job, _ = _wait(t, run["job_id"])
+    assert job["status"] == "COMPLETED" and job["progress"]["stages_completed"] == 16
+    done = t.get(f"/api/v1/similarity/runs/{run['id']}").json()
+    assert done["status"] == "COMPLETED"
+    assert done["report"]["union_matched_word_count"] == n

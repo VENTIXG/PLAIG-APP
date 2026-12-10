@@ -389,6 +389,7 @@ class AnalysisRunOut(ORM):
 class AnalysesOut(BaseModel):
     engines: list[EngineStatusOut]
     runs: list[AnalysisRunOut]
+    similarity_run_ids: list[uuid.UUID] = []
 
 
 class AnalysisRequest(BaseModel):
@@ -405,3 +406,218 @@ class CapabilityOut(BaseModel):
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     components: dict[str, str]
+
+
+# ----------------------------------------------------------------------------- Phase 2: repositories & sources
+
+RepositoryTypeLit = Literal["teacher_reference", "previous_submissions", "institution_owned", "open_access_research",
+                            "public_domain", "licensed_web"]
+
+
+class RepositoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    repository_type: RepositoryTypeLit
+    scope: Literal["institution", "classroom", "owner"]
+    institution_id: uuid.UUID | None = None
+    classroom_id: uuid.UUID | None = None
+    description: str | None = Field(default=None, max_length=2000)
+    passage_visibility: Literal["full", "match_only"] | None = None
+    retention_days: int | None = Field(default=None, gt=0)
+
+
+class RepositoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    passage_visibility: Literal["full", "match_only"] | None = None
+    retention_days: int | None = Field(default=None, gt=0)
+    status: Literal["active", "archived"] | None = None
+
+
+class RepositoryOut(ORM):
+    id: uuid.UUID
+    institution_id: uuid.UUID | None
+    name: str
+    repository_type: str
+    scope: str
+    classroom_id: uuid.UUID | None
+    description: str | None
+    passage_visibility: str
+    retention_days: int | None
+    status: str
+    indexing_status: str
+    source_count: int
+    indexed_source_count: int
+    last_indexed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    can_manage: bool = False
+    can_view_passages: bool = False
+
+
+class RepositoryList(BaseModel):
+    items: list[RepositoryOut]
+
+
+class PermissionCreate(BaseModel):
+    permission: Literal["match", "view"]
+    classroom_id: uuid.UUID | None = None
+    user_id: uuid.UUID | None = None
+
+
+class PermissionOut(ORM):
+    id: uuid.UUID
+    repository_id: uuid.UUID
+    classroom_id: uuid.UUID | None
+    user_id: uuid.UUID | None
+    permission: str
+    created_at: datetime
+
+
+class SourceVersionOut(ORM):
+    id: uuid.UUID
+    version_number: int
+    document_version_id: uuid.UUID | None
+    indexing_status: str
+    indexing_error: str | None
+    token_count: int | None
+    fingerprint_count: int | None
+    search_config: str | None
+    indexed_at: datetime | None
+
+
+class SourceOut(ORM):
+    id: uuid.UUID
+    repository_id: uuid.UUID
+    source_kind: str
+    title: str
+    author: str | None
+    url: str | None
+    doi: str | None
+    publication_date: str | None
+    retrieval_date: datetime | None
+    license: str | None
+    original_language: str | None
+    fulltext_available: bool
+    content_hash: str | None
+    metadata_provenance: dict[str, Any]
+    extraction_metadata: dict[str, Any]
+    duplicate_of_source_id: uuid.UUID | None
+    origin_document_id: uuid.UUID | None = None
+    created_at: datetime
+    latest_version: SourceVersionOut | None = None
+    processing_job_id: uuid.UUID | None = None
+    indexing_job_id: uuid.UUID | None = None
+
+
+class SourceList(BaseModel):
+    items: list[SourceOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class SourceUpdate(BaseModel):
+    title: str | None = Field(default=None, max_length=500)
+    author: str | None = Field(default=None, max_length=2000)
+    url: str | None = Field(default=None, max_length=2000)
+    doi: str | None = Field(default=None, max_length=300)
+    publication_date: str | None = Field(default=None, max_length=10)
+    license: str | None = Field(default=None, max_length=300)
+    original_language: str | None = Field(default=None, max_length=16)
+    source_kind: Literal["reference", "template", "teacher_material", "submission", "web_page", "publication"] | None \
+        = None
+
+
+class SourceUrlCreate(SourceUpdate):
+    url: str = Field(min_length=8, max_length=2000)
+
+
+class IndexSubmissionsRequest(BaseModel):
+    authorization_basis: str = Field(min_length=5, max_length=300)
+    document_ids: list[uuid.UUID] | None = Field(default=None, max_length=500)
+    assignment_id: uuid.UUID | None = None
+
+
+class ProviderImportRequest(BaseModel):
+    provider: Literal["openalex", "crossref"]
+    query: str = Field(min_length=2, max_length=300)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class JobRef(BaseModel):
+    job_ids: list[uuid.UUID]
+
+
+# ----------------------------------------------------------------------------- Phase 2: similarity
+
+
+class SimilarityRunRequest(BaseModel):
+    search_repositories: bool = True
+    repository_ids: list[uuid.UUID] | None = Field(default=None, max_length=100)
+    compare_document_ids: list[uuid.UUID] | None = Field(default=None, max_length=500)
+    compare_assignment_submissions: bool = False
+    compare_classroom_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
+    include_previous_drafts: bool = True
+    filters: dict[str, Any] | None = None
+
+
+class BatchRequest(BaseModel):
+    compare_within_assignment: bool = True
+    search_repositories: bool = True
+
+
+class SimilarityRunOut(BaseModel):
+    id: uuid.UUID
+    document_version_id: uuid.UUID
+    job_id: uuid.UUID | None
+    analysis_run_id: uuid.UUID | None
+    mode: str
+    status: str
+    engine_version: str
+    params: dict[str, Any]
+    scope: dict[str, Any]
+    coverage: dict[str, Any]
+    document_word_count: int | None
+    error_code: str | None
+    stale: bool
+    stale_reason: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    report: dict[str, Any] | None = None
+    revision: int | None = None
+
+
+class SimilarityRunList(BaseModel):
+    items: list[SimilarityRunOut]
+
+
+class FiltersRequest(BaseModel):
+    filters: dict[str, Any]
+    reason: str = Field(default="filters", max_length=40)
+
+
+class RevisionOut(BaseModel):
+    run_id: uuid.UUID
+    revision: int
+    reason: str
+    filters: dict[str, Any]
+    result: dict[str, Any]
+    raw_similarity: float | None
+    filtered_similarity: float | None
+    created_at: datetime
+
+
+class MatchList(BaseModel):
+    items: list[dict[str, Any]]
+    total: int
+    limit: int
+    offset: int
+
+
+class SearchOut(BaseModel):
+    items: list[dict[str, Any]]
+    total: int
+    limit: int
+    offset: int
+    ranking: str
+    mode: str

@@ -163,6 +163,10 @@ class ApiClient:
         kw["headers"] = self._h(kw.get("headers"))
         return self.c.patch(url, **kw)
 
+    def put(self, url, **kw):
+        kw["headers"] = self._h(kw.get("headers"))
+        return self.c.put(url, **kw)
+
     def delete(self, url, **kw):
         kw["headers"] = self._h(kw.get("headers"))
         return self.c.delete(url, **kw)

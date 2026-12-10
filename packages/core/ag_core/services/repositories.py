@@ -34,7 +34,7 @@ from ..authz import (
 )
 from ..config import get_settings
 from ..db import utcnow
-from ..errors import AppError, Conflict, Forbidden, NotFound, ValidationFailed
+from ..errors import AppError, Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationFailed
 from ..models import (
     AnalysisJob,
     Assignment,
@@ -171,8 +171,8 @@ def mark_runs_stale(db: Session, *, source_ids: list[uuid.UUID] | None = None,
         return 0
     from sqlalchemy import or_
     run_ids = select(SimilarityMatch.run_id).where(or_(*conds)).distinct()
-    res = db.execute(update(SimilarityRun).where(SimilarityRun.id.in_(run_ids)).values(stale=True,
-                                                                                       stale_reason=reason))
+    res = db.execute(update(SimilarityRun).where(SimilarityRun.id.in_(run_ids), SimilarityRun.stale.is_(False))
+                     .values(stale=True, stale_reason=reason))  # the first (most specific) reason is kept
     return res.rowcount or 0
 
 
@@ -183,7 +183,8 @@ def _delete_source_rows(db: Session, sources: list[Source], reason: str) -> list
     keys: list[str] = []
     if not sources:
         return keys
-    mark_runs_stale(db, source_ids=[s.id for s in sources], reason=reason)
+    mark_runs_stale(db, source_ids=[s.id for s in sources],
+                    reason="repository_deleted" if reason == "repository_deleted" else "source_deleted")
     for s in sources:
         doc = db.get(Document, s.origin_document_id) if s.origin_document_id else None
         if doc is not None and doc.purpose == DocumentPurpose.SOURCE:

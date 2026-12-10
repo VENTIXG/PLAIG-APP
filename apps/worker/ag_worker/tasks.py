@@ -49,10 +49,14 @@ def purge_storage() -> int:
 
 @celery_app.task(name="ag.apply_retention")
 def apply_retention() -> int:
+    from ag_core.services.repositories import apply_repository_retention
+
     with session_scope() as db:
         deleted = document_service.apply_retention(db)
+    with session_scope() as db:
+        sources = apply_repository_retention(db)
     document_service.purge_storage()
-    return len(deleted)
+    return len(deleted) + len(sources)
 
 
 @worker_ready.connect
