@@ -29,7 +29,7 @@
         "institution_created": "institution created",
         "admin_role": "institution_admin"
       },
-      "seconds": 12.84
+      "seconds": 14.08
     },
     {
       "step": 3,
@@ -39,7 +39,7 @@
         "role": "teacher",
         "status": "active"
       },
-      "seconds": 0.14
+      "seconds": 0.17
     },
     {
       "step": 4,
@@ -66,7 +66,7 @@
       "detail": {
         "sources_uploaded": 2
       },
-      "seconds": 0.26
+      "seconds": 0.29
     },
     {
       "step": 7,
@@ -78,7 +78,7 @@
           "indexed"
         ]
       },
-      "seconds": 1.05
+      "seconds": 1.07
     },
     {
       "step": 8,
@@ -87,7 +87,7 @@
       "detail": {
         "assignment_linked": true
       },
-      "seconds": 0.04
+      "seconds": 0.05
     },
     {
       "step": 9,
@@ -179,7 +179,7 @@
       "detail": {
         "zero_width_reported": true
       },
-      "seconds": 0.08
+      "seconds": 0.07
     },
     {
       "step": 18,
@@ -198,10 +198,10 @@
         "bytes": {
           "json": 9440,
           "csv": 1644,
-          "pdf": 50862
+          "pdf": 50857
         }
       },
-      "seconds": 0.8
+      "seconds": 0.71
     },
     {
       "step": 20,
@@ -217,7 +217,7 @@
           }
         }
       },
-      "seconds": 5.65
+      "seconds": 6.22
     },
     {
       "step": 21,
@@ -228,7 +228,7 @@
         "text_identical": true,
         "session_survived": true
       },
-      "seconds": 0.14
+      "seconds": 0.18
     },
     {
       "step": 22,
@@ -237,16 +237,16 @@
       "detail": {
         "anonymous": 401,
         "other_institution": {
-          "/documents/cac775d8-a67d-493f-bbbb-073d0c5bac42": 404,
-          "/documents/cac775d8-a67d-493f-bbbb-073d0c5bac42/text": 404,
-          "/similarity/runs/e3c37c39-0a26-4c77-949f-5926a319cfca": 404,
-          "/documents/cac775d8-a67d-493f-bbbb-073d0c5bac42/export?format=json": 404,
-          "/sources/7dd36152-8313-412d-a9b1-ef6a0b0562ab": 404,
-          "/repositories/0144fe8f-4c67-4398-8741-876602e4bfac": 404
+          "/documents/d5657355-9f21-4117-bf27-ece3a47de98f": 404,
+          "/documents/d5657355-9f21-4117-bf27-ece3a47de98f/text": 404,
+          "/similarity/runs/098088ee-c1b6-4151-b4db-ba6fd8d71a91": 404,
+          "/documents/d5657355-9f21-4117-bf27-ece3a47de98f/export?format=json": 404,
+          "/sources/afcd16f5-2a1d-458d-a4fe-ae6b6500efdf": 404,
+          "/repositories/e4d11dfd-8689-4277-aabf-e994f3256b55": 404
         },
         "other_search_total": 0
       },
-      "seconds": 0.15
+      "seconds": 0.19
     },
     {
       "step": 23,
@@ -255,7 +255,7 @@
       "detail": {
         "http": 204
       },
-      "seconds": 0.11
+      "seconds": 0.12
     },
     {
       "step": 24,
@@ -263,14 +263,14 @@
       "outcome": "PASS",
       "detail": {
         "after_delete": {
-          "/documents/cac775d8-a67d-493f-bbbb-073d0c5bac42": 404,
-          "/similarity/runs/e3c37c39-0a26-4c77-949f-5926a319cfca": 404,
-          "/documents/cac775d8-a67d-493f-bbbb-073d0c5bac42/export?format=json": 404
+          "/documents/d5657355-9f21-4117-bf27-ece3a47de98f": 404,
+          "/similarity/runs/098088ee-c1b6-4151-b4db-ba6fd8d71a91": 404,
+          "/documents/d5657355-9f21-4117-bf27-ece3a47de98f/export?format=json": 404
         },
         "listed": false,
         "repository_source_kept": true
       },
-      "seconds": 0.05
+      "seconds": 0.07
     }
   ],
   "all_passed": true

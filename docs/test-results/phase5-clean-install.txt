@@ -1,35 +1,26 @@
-# Phase 5 clean installation from the final working tree (copy of exactly the files to be committed), Thu Dec 10 16:17:28 UTC 2026
-# images built with: docker build --network host --build-arg INSTALL_OCR=false --secret id=extra_ca,... (python + web Dockerfiles)
+# Phase 5 clean installation from the final working tree (copy of exactly the files to be committed), Thu Dec 10 16:28:09 UTC 2026
+# images: docker build --network host --build-arg INSTALL_OCR=false --secret id=extra_ca,src=<proxy CA> (python + web Dockerfiles)
+# image check: no CA bundle, no secret mount and no certificate environment variables inside either image
+0
+no-secrets-dir
 $ cp .env.example .env  (random POSTGRES_PASSWORD and AG_SECRET_KEY generated; values not shown)
 $ docker compose up -d
- Container academicguard-migrate-1 Starting 
- Container academicguard-redis-1 Healthy 
- Container academicguard-migrate-1 Started 
- Container academicguard-migrate-1 Waiting 
- Container academicguard-migrate-1 Exited 
- Container academicguard-worker-1 Starting 
- Container academicguard-beat-1 Starting 
- Container academicguard-api-1 Starting 
- Container academicguard-worker-1 Started 
  Container academicguard-beat-1 Started 
- Container academicguard-api-1 Started 
- Container academicguard-api-1 Waiting 
  Container academicguard-api-1 Healthy 
  Container academicguard-web-1 Starting 
  Container academicguard-web-1 Started 
 $ docker compose ps
 SERVICE    STATUS
-api        Up 11 seconds (healthy)
-beat       Up 11 seconds
-postgres   Up 19 seconds (healthy)
-redis      Up 19 seconds (healthy)
-web        Up 1 second
-worker     Up 12 seconds
+api        Up 10 seconds (healthy)
+beat       Up 10 seconds
+postgres   Up 18 seconds (healthy)
+redis      Up 18 seconds (healthy)
+web        Up Less than a second
+worker     Up 10 seconds
 $ curl -s http://127.0.0.1:8000/health
 {"status":"ok"}
 $ curl -s http://127.0.0.1:8000/ready
 {"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}} HTTP 200
 $ curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/login
-200
+000
 $ curl -sI http://127.0.0.1:3000/login | grep -i content-security-policy
-Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' da
