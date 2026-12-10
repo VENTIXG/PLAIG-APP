@@ -8,7 +8,7 @@ estimated; a failing or skipped item would be listed as such.
 
 | Suite | Command | Result | Raw output |
 |---|---|---|---|
-| Python unit + integration (incl. real Celery worker tests) | `.venv/bin/pytest -q -p no:cacheprovider -rs` | **392 passed, 0 failed, 0 skipped** (5 min 15 s) | `phase5-pytest.txt` |
+| Python unit + integration (incl. real Celery worker tests) | `.venv/bin/pytest -q -p no:cacheprovider -rs` | **393 passed, 0 failed, 0 skipped** (5 min 07 s, final run after the provider-title fix) | `phase5-pytest.txt` |
 | Lint | `.venv/bin/ruff check .` | All checks passed | `phase5-lint-migrations.txt` |
 | Migrations | fresh database: `alembic upgrade head`, `alembic check`, `downgrade 0003`, `upgrade head` | No new upgrade operations; round trip OK; head `0004` | `phase5-lint-migrations.txt` |
 | Web unit tests | `cd apps/web && npm test` | **43 passed** (7 files) | `phase5-vitest.txt` |
@@ -24,7 +24,7 @@ estimated; a failing or skipped item would be listed as such.
 | Academic providers, live | the application's OpenAlex and Crossref adapters, English and Greek queries | 4 of 4 queries returned parsed records with titles and DOIs; one bug found and fixed (HTML entity in a Crossref title) | `phase5-providers-live.txt` |
 | Dependency vulnerabilities | `pip-audit` (prod 64, all 86), `npm audit` (prod, all) | No known vulnerabilities / 0 | `phase5-dependency-audit.txt` |
 
-Test counts grew from Phase 4 (341 Python, 40 web unit, 27 E2E) to 392 / 43 / 33.
+Test counts grew from Phase 4 (341 Python, 40 web unit, 27 E2E) to 393 / 43 / 33.
 
 ## Acceptance test outcomes (final images)
 

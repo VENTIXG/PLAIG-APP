@@ -117,7 +117,7 @@
 
 - [x] Capability inventory with classifications (docs/FINAL_AUDIT.md)
 - [x] Clean Docker installation from the final files; institutional profile with TLS
-- [x] Full regression: 392 pytest, 43 vitest, typecheck, ruff, migration round trip, 33 E2E (executed)
+- [x] Full regression: 393 pytest, 43 vitest, typecheck, ruff, migration round trip, 33 E2E (executed)
 - [x] Independent validation: document processing (8), similarity English/Greek (18)
 - [x] Providers validated live (OpenAlex, Crossref); others blocked and documented
 - [x] Model audit and release enforcement (8 tests); model and dataset cards

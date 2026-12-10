@@ -9,7 +9,7 @@ docs/TEST_RESULTS.md and `docs/test-results/phase5-*`.
 |---|---|---|
 | §2 Audit inventory | Every capability classified | FINAL_AUDIT.md §1 |
 | §3 Clean installation | Docker Compose from a copy of exactly the committed files; all services healthy | phase5-clean-install.txt, INSTALLATION.md |
-| §4 Regression | 392 pytest, 43 vitest, typecheck, ruff, migrations round trip, 33 E2E — all pass | TEST_RESULTS.md |
+| §4 Regression | 393 pytest, 43 vitest, typecheck, ruff, migrations round trip, 33 E2E — all pass | TEST_RESULTS.md |
 | §5 Document processing | 8 hand-counted cases; soft-hyphen bug fixed | `test_document_processing_validation.py` |
 | §6, §8 Independent similarity and Greek validation | 18 hand-built cases (English and Greek), all pass | `test_independent_similarity_validation.py` |
 | §7 Providers | OpenAlex and Crossref validated live (English, Greek); title-entity bug fixed; CORE/Europe PMC/arXiv/DOAJ blocked and not implemented | phase5-providers-live.txt |
