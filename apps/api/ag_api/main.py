@@ -34,7 +34,10 @@ API_PREFIX = "/api/v1"
 
 
 def _error(status: int, code: str, message: str, request: Request, details: dict | None = None) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": {
+    headers = None
+    if status == 429 and details and isinstance(details.get("retry_after_seconds"), int):
+        headers = {"Retry-After": str(max(1, details["retry_after_seconds"]))}
+    return JSONResponse(status_code=status, headers=headers, content={"error": {
         "code": code, "message": message, "details": details or {},
         "request_id": getattr(request.state, "request_id", None)}})
 
@@ -113,6 +116,20 @@ def create_app() -> FastAPI:
     @app.get("/health", include_in_schema=False)
     def liveness():
         return {"status": "ok"}
+
+    @app.get("/ready", include_in_schema=False)
+    def ready():
+        """Readiness for load balancers/orchestrators: database reachable and at the expected schema
+        revision, broker reachable, storage writable. Component states only."""
+        from ag_core.db import SessionLocal
+        from ag_core.services.operations import readiness
+
+        db = SessionLocal()
+        try:
+            r = readiness(db)
+        finally:
+            db.close()
+        return JSONResponse(status_code=200 if r["ready"] else 503, content=r)
 
     return app
 

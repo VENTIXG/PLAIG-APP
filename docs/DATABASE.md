@@ -182,3 +182,15 @@ restructuring. Spans always use original offsets into `document_texts.raw_text`,
 
 Rules for these migrations: engine outputs are append-only per `analysis_run`; human decisions live
 in separate tables; every score row carries the `model_id` and calibration version that produced it.
+
+## Phase 5
+
+* **No schema change**: Alembic head remains `0004`; `alembic check` and `test_models_match_migrations` pass
+  (TEST_RESULTS.md).
+* Concurrency fix: `similarity.create_revision` now takes a row lock (`SELECT … FOR UPDATE`) on the run before
+  numbering a new revision, so concurrent exclusion changes serialise instead of failing on
+  `uq_report_revision`.
+* Query plans reviewed on a 1.0 M-word benchmark database (PERFORMANCE_BENCHMARKS.md §5,
+  `docs/test-results/phase5-query-plans.txt`): candidate lookups use `ix_source_fingerprints_lookup`, source
+  search uses the GIN index; no index was added because none was shown to be missing.
+* Backups: `pg_dump -Fc` of the whole database via `scripts/backup.sh` (BACKUP_RESTORE.md).

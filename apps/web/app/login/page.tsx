@@ -5,15 +5,10 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/AppShell";
 import { Button, Field, Input, Notice } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, safeNextPath } from "@/lib/api";
 import { I18nProvider, type Lang, useFormat, useT } from "@/lib/i18n";
 import { LANG_KEY } from "@/lib/session";
 import type { LoginResponse } from "@/lib/types";
-
-function safeNext(next: string | null): string {
-  // only same-origin paths; never an absolute or protocol-relative URL
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/";
-}
 
 function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   const t = useT();
@@ -32,7 +27,7 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
     try {
       const res = await api<LoginResponse>("/auth/login", { method: "POST", json: { email, password } });
       qc.setQueryData(["me"], { user: res.user, memberships: res.memberships });
-      window.location.assign(safeNext(params.get("next")));
+      window.location.assign(safeNextPath(params.get("next"), window.location.origin));
     } catch (err) {
       setError(err instanceof ApiError ? f.error(err.code, err.message) : t.app.errorBody);
       setBusy(false);

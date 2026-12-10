@@ -1,0 +1,43 @@
+# Institutional profile: overlay on docker-compose.yml.
+#   docker compose -f docker-compose.yml -f docker-compose.institutional.yml up -d
+# Adds a TLS reverse proxy (Caddy, Apache-2.0), restart policies, log rotation and resource limits.
+# Kubernetes is not required. Backups: scripts/backup.sh --compose (schedule with cron, see docs/BACKUP_RESTORE.md).
+# Monitoring: GET http://127.0.0.1:8000/ready (200/503) and the admin page "System health" (docs/ADMIN_GUIDE.md).
+x-ops: &ops
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres: { <<: *ops }
+  redis: { <<: *ops }
+  api:
+    <<: *ops
+    environment:
+      AG_COOKIE_SECURE: "true"
+  worker:
+    <<: *ops
+    deploy:
+      resources:
+        limits: { memory: 4g }
+  beat: { <<: *ops }
+  web: { <<: *ops }
+  proxy:
+    <<: *ops
+    image: caddy:2-alpine
+    environment:
+      AG_PUBLIC_HOST: ${AG_PUBLIC_HOST:-localhost}
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      web: { condition: service_started }
+
+volumes:
+  caddydata:
+  caddyconfig:

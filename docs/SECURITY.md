@@ -1,6 +1,6 @@
 # Security
 
-This document describes the controls implemented in Phases 1 and 2 (Phase 2: §6), how each is tested, and the known gaps.
+This document describes the controls implemented in Phases 1–5 (Phase 2: §6, Phase 5 audit: §7), how each is tested, and the known gaps.
 "Tested" means a test in `tests/` exercises the behaviour and passed in the run recorded in
 PHASE_1_HANDOFF.md.
 
@@ -65,12 +65,12 @@ PHASE_1_HANDOFF.md.
 |-----|------|----------------------------------------------------|
 | The sandbox has **no network or filesystem namespace isolation** | A parser RCE could read files readable by the worker user or open network connections | Run workers in a container with no network access to anything except Postgres/Redis, a read-only root filesystem and seccomp; or wrap extraction in `bubblewrap`/`nsjail` |
 | No antivirus scanning | Malware is stored (never executed or served inline) | Optional ClamAV stage before EXTRACT |
-| Rate limiting covers login only | API abuse by authenticated users | Per-user rate limits at the reverse proxy or in middleware |
+| ~~Rate limiting covers login only~~ | **Closed in Phase 5**: per-user write/search/export limits (§7) | – |
 | No MFA / SSO | Password-only accounts | SAML/OIDC for institutions (later phase) |
 | Session tokens are bearer cookies | Theft via a compromised browser | Short idle timeout (60 min) is in place; consider binding sessions to a device |
 | Celery broker without authentication in Compose | The broker is reachable from containers on the same network | It is not published to the host; use Redis/Valkey ACLs and TLS in production |
-| No TLS in the Compose stack | Cookies are `Secure`, so plain HTTP only works on localhost | Terminate TLS at a reverse proxy |
-| Dependency vulnerabilities | Supply chain | Lockfiles are pinned; add `pip-audit` / `npm audit` to CI |
+| No TLS in the lightweight Compose stack | Cookies are `Secure`, so plain HTTP only works on localhost | Use the institutional profile (Caddy with TLS, Phase 5) |
+| Dependency vulnerabilities | Supply chain | Lockfiles are pinned; audited in Phase 5 with no known vulnerabilities (§7.4); add the same commands to CI |
 | The OCR (Tesseract) layer of the Docker image was not built in the development sandbox | Unverified packaging of that layer | Build once on a machine with Debian mirror access (see ENVIRONMENT.md) |
 
 ## 6. Phase 2: similarity, sources and providers
@@ -152,7 +152,65 @@ them.
 |-----|------|------------|
 | URL fetcher connects directly; no egress proxy support | In proxied deployments URL ingestion fails (it does not bypass the proxy) | Add proxy support with the same address checks at the proxy |
 | Reading source text (`/sources/{id}/text`) is not audited | Lower accountability for access to `full` repositories | Add a `source.view_text` audit event |
-| No per-user rate limit on similarity runs or search | Resource exhaustion by an authenticated user | Rate limits (Phase 5) |
+| ~~No per-user rate limit on similarity runs or search~~ | **Closed in Phase 5** (§7) | – |
 | Candidate caps (200 candidates, df ≤ 100, 500 comparison documents) are global settings | Large repositories may produce partial coverage, which is recorded in `stats` | Tune per installation after measurement |
+
+## 7. Phase 5 security review (OWASP-informed)
+
+The review followed the OWASP Top 10 (2021) categories as a checklist. It is an internal engineering
+review, **not a penetration test or certification**.
+
+### 7.1 Findings fixed in Phase 5 (each has a regression test)
+
+| # | Finding | Category | Fix | Test |
+|---|---|---|---|---|
+| S1 | Login `next` parameter accepted `/\evil.example`, which browsers treat as `//evil.example` (open redirect) | A01 | `safeNextPath()` rejects backslashes, control characters, other origins and `/login` | `apps/web/tests/security-helpers.test.ts` |
+| S2 | No per-user API rate limits (only login) | A04 | Redis fixed-window limits per user: writes, search, exports; 429 `RATE_LIMITED` + `Retry-After` | `tests/integration/test_rate_limits.py` |
+| S3 | The web app sent no Content-Security-Policy | A05 | CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`; scripts `'self' 'unsafe-inline'` because of Next.js inline bootstrap; `'unsafe-eval'` and `ws:` only in development) and `Permissions-Policy` | E2E run (pages load with the CSP and no CSP violations in the console) |
+| S4 | The model release gate trusted the evaluation report's pass flags, and TEST FIXTURE models could be registered in any environment | A08 | Gates recomputed from the measured values; fixtures refused unless explicitly allowed outside production | `tests/integration/test_model_release_policy.py` (8 tests) |
+| S5 | Concurrent exclusion changes on one report returned HTTP 500 (unique-constraint race) | A04 (availability) | Row lock on the run before numbering the revision | `tests/integration/test_failure_recovery.py` |
+| S6 | Compose published API and web on all host interfaces | A05 | Ports bound to `127.0.0.1` (configurable) | clean-install run |
+
+### 7.2 Checks that found no issue
+
+* **A01 Broken access control** — automated sweep (`tests/integration/test_tenant_isolation_sweep.py`):
+  every object route in the OpenAPI schema (68 operations) was called by an admin of another institution and
+  by a same-institution teacher without access, with real object IDs. No 2xx, every GET 404, no marker text
+  in any body, objects unchanged afterwards; search, listings and bulk export leak nothing; responses carry
+  `Cache-Control: no-store`.
+* **A02 Cryptographic failures** — Argon2id; session tokens stored hashed; HMACs keyed by `AG_SECRET_KEY`;
+  TLS through the institutional profile; backups contain no secret values.
+* **A03 Injection** — all SQL through SQLAlchemy parameters (raw `text()` statements reviewed: no string
+  interpolation of user input); full-text search uses `websearch_to_tsquery` with a bound parameter; no shell
+  invocation with user input (OCR and extraction use argument lists).
+* **A07 Identification and authentication failures** — §1 controls re-tested by the full suite.
+* **A09 Logging failures** — audit events for security actions; no document text in logs (Phase 1 test,
+  re-run). Operational metrics (`/system/operations`) contain counts and codes only.
+* **A10 SSRF** — §6.2 controls unchanged and re-tested; URL ingestion stays disabled by default.
+
+### 7.3 Accepted residual risks
+
+* CSP allows inline scripts (`'unsafe-inline'`) because the Next.js App Router injects inline bootstrap
+  scripts; a nonce-based CSP needs dynamic rendering of every page. React escapes all rendered text, and the
+  application never uses `dangerouslySetInnerHTML` with document content.
+* The rate limiter fails open if the broker is down (login throttling, stored in PostgreSQL, does not).
+* Sandbox isolation gaps from §5 remain: deploy workers with no outbound network and a read-only root
+  filesystem.
+
+### 7.4 Dependency audit
+
+`pip-audit` (64 production / 86 total Python packages) and `npm audit` (production and full tree): **no known
+vulnerabilities** on 2026-12-10 (docs/test-results/phase5-dependency-audit.txt). Licences:
+docs/DEPENDENCIES.md.
+
+### 7.5 Deployment checklist
+
+1. Use the institutional profile (TLS) or another TLS-terminating proxy; keep `AG_COOKIE_SECURE=true`.
+2. Generate `AG_SECRET_KEY` and `POSTGRES_PASSWORD` randomly; store them outside the repository and outside backups.
+3. Keep `AG_ENVIRONMENT=production`; never set `AG_ALLOW_TEST_FIXTURE_MODELS`.
+4. Do not publish Postgres, Valkey, `/ready` or the API port to the network.
+5. Keep URL ingestion, academic providers and external transmission disabled unless reviewed.
+6. Schedule backups and test a restore; encrypt the backup target.
+7. Re-run `pip-audit` and `npm audit` on every update.
 
 Report security issues privately to the project maintainers, not in public issues.

@@ -155,6 +155,8 @@ AI-generated training class; it is never an authorship verdict.
 |--------|------|-------|
 | GET | `/system/health` | Public. `{status: ok|degraded, components: {database, broker, storage}}`; 503 when degraded. No versions or configuration are exposed. |
 | GET | `/system/capabilities` | Authenticated. A list of `{code, available, category, detail}`. |
+| GET | `/system/operations` | Phase 5. Platform admins only (403 otherwise). Readiness, queue depth, responding workers, jobs by type and status, stalled-job counts, last-24-hour finished/failed counts with p50/p95 durations and failure codes, model registry statuses, provider statuses, storage free space. Counts and identifiers only; never document content. |
+| GET | `/ready` (outside `/api/v1`) | Phase 5. Unauthenticated readiness probe for the host: 200 when database, schema revision, broker and storage are ready, otherwise 503 with the failing component. Not exposed through the institutional reverse proxy. |
 
 ### Reporting platform (Phase 4, see REPORTING.md)
 | Method | Path | Notes |
@@ -219,6 +221,19 @@ Registry (CLI `register-ai-model`): `MODEL_ARTIFACT_MISSING`, `EVALUATION_ARTIFA
 
 `INVALID_PREFERENCES`, `INVALID_REVIEW_STATUS`, `INVALID_REVIEW_ENTRY`, `REVIEW_ENTRY_LIMIT`,
 `INVALID_MODEL_STATUS`.
+
+### Phase 5 codes
+
+* `RATE_LIMITED` (429, with a `Retry-After` header in seconds): per signed-in user and minute, separate
+  buckets for writes (any non-GET request), source search (`/search/sources`) and exports
+  (`/documents/{id}/export`, `/exports/documents`). Defaults 120 / 60 / 30, set with
+  `AG_API_RATE_LIMIT_{WRITE,SEARCH,EXPORT}_PER_MINUTE` (0 disables a bucket). If the broker is unreachable the
+  limiter lets requests through (availability over throttling) and logs the condition.
+* Registry (CLI `register-ai-model`): `MODEL_IS_TEST_FIXTURE` (a TEST FIXTURE artefact outside a
+  non-production installation with `AG_ALLOW_TEST_FIXTURE_MODELS=true`), `EVALUATION_CRITERIA_NOT_MET` (the
+  report's measured values fail the pre-registered gates even if its pass flags say otherwise).
+  Model load: an already-registered fixture is refused at load time with `MODEL_IS_TEST_FIXTURE`, and the
+  engine reports `model_unavailable`.
 
 ## 4. Data contracts for later phases
 

@@ -123,13 +123,16 @@ export AG_COOKIE_SECURE=false
 export AG_JOB_DISPATCH=celery
 export AG_AI_REPORT_SUPPRESS_BELOW_PERCENT=50
 export AG_LOGIN_MAX_FAILURES_PER_IP=1000
+export AG_ALLOW_TEST_FIXTURE_MODELS=true   # E2E only: lets the seed register the TEST FIXTURE model
 EOF
 (cd apps/web && npm run build)
 E2E_ENV_FILE=/tmp/e2e.env scripts/e2e.sh
 ```
 
 The UI audit screenshots (docs/UI_AUDIT.md) come from `e2e/z-audit.spec.ts`, which runs only with
-`E2E_AUDIT=1`. The executed results are in `docs/test-results/phase4-e2e.txt`.
+`E2E_AUDIT=1`. The executed results are in `docs/test-results/phase4-e2e.txt` and (Phase 5, 33 tests,
+projects desktop / mobile / tablet, plus `phase5.spec.ts`: CSP, keyboard sign-in, redirect guard, Operations
+panel) `docs/test-results/phase5-e2e.txt`.
 
 ## 7. Known limits
 

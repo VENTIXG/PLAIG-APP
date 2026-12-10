@@ -1,0 +1,7 @@
+$ cd apps/web && npm test
+ Test Files  7 passed (7)
+      Tests  43 passed (43)
+$ npm run typecheck
+> tsc --noEmit
+
+EXIT 0

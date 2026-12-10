@@ -195,3 +195,20 @@ export function safeExternalUrl(url: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * Post-login destination: only a same-origin path. Rejects absolute and protocol-relative URLs,
+ * backslash forms that browsers normalise to "//host" ("/\evil.example"), control characters and
+ * the login page itself (Phase 5 audit: "/\evil.example" passed the previous prefix check).
+ */
+export function safeNextPath(next: string | null | undefined, origin = "http://app.invalid"): string {
+  if (!next || !next.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(next)) return "/";
+  try {
+    const u = new URL(next, origin);
+    if (u.origin !== new URL(origin).origin) return "/";
+    if (u.pathname === "/login" || u.pathname.startsWith("/login/")) return "/";
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return "/";
+  }
+}

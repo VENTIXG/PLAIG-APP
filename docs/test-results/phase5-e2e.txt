@@ -1,0 +1,42 @@
+# Phase 5 Playwright E2E against the real stack (executed 2026-12-10): next start -> uvicorn -> Celery worker, PostgreSQL academicguard_e2e, Redis db 5. No request mocked.
+# $ E2E_AUDIT=1 E2E_ENV_FILE=<env file> scripts/e2e.sh   (projects: desktop, mobile, tablet). Separate re-run of the renamed tablet test: 1 passed.
+seeded: 6 accounts, fixture model status=validated, files in apps/web/e2e/.data/files
+
+Running 33 tests using 1 worker
+
+  ✓   1 [desktop] › e2e/01-auth.spec.ts:4:1 › a wrong password is refused and no session is created (473ms)
+  ✓   2 [desktop] › e2e/01-auth.spec.ts:15:1 › teacher signs in, sees only permitted navigation, and signs out (886ms)
+  ✓   3 [desktop] › e2e/01-auth.spec.ts:29:1 › institution admin sees administration navigation (535ms)
+  ✓   4 [desktop] › e2e/01-auth.spec.ts:37:1 › a teacher opening an administration page gets no data (538ms)
+  ✓   5 [desktop] › e2e/01-auth.spec.ts:44:1 › a session ended on the server (member suspended) returns the user to sign-in (1.5s)
+  ✓   6 [desktop] › e2e/02-repository.spec.ts:4:1 › teacher creates a repository, adds a source and it is indexed by the worker (4.5s)
+  ✓   7 [desktop] › e2e/02-repository.spec.ts:24:1 › indexed sources are searchable (737ms)
+  ✓   8 [desktop] › e2e/03-similarity.spec.ts:15:1 › upload with similarity and integrity; the report shows real figures and the source (3.0s)
+  ✓   9 [desktop] › e2e/03-similarity.spec.ts:27:1 › highlights in the document open the side-by-side comparison (890ms)
+  ✓  10 [desktop] › e2e/03-similarity.spec.ts:42:1 › excluding the source recalculates on the server; history and reset work (1.4s)
+  ✓  11 [desktop] › e2e/03-similarity.spec.ts:66:1 › excluding a single match from the comparison dialog (1.4s)
+  ✓  12 [desktop] › e2e/03-similarity.spec.ts:76:1 › integrity tab reflects the real inspection (711ms)
+  ✓  13 [desktop] › e2e/03-similarity.spec.ts:82:1 › export JSON and PDF of the report (1.3s)
+  ✓  14 [desktop] › e2e/04-ai-writing.spec.ts:10:1 › low-range AI result is suppressed for the teacher (reporting threshold 50%) (2.8s)
+  ✓  15 [desktop] › e2e/04-ai-writing.spec.ts:20:1 › the institution admin sees the figures of the same result (818ms)
+  ✓  16 [desktop] › e2e/04-ai-writing.spec.ts:30:1 › model tab and model card show the registry entry used (904ms)
+  ✓  17 [desktop] › e2e/04-ai-writing.spec.ts:38:1 › Greek text: no validated model for the language — no percentage, never 0% (3.2s)
+  ✓  18 [desktop] › e2e/05-batch.spec.ts:5:1 › batch: duplicates flagged, partial failure reported, filters, retry and CSV export (3.2s)
+  ✓  19 [desktop] › e2e/06-classroom.spec.ts:4:1 › classroom, assignment and pseudonymous students (1.6s)
+  ✓  20 [desktop] › e2e/07-greek-theme.spec.ts:4:1 › Greek interface and dark mode persist across sessions; paste flow in Greek (3.7s)
+  ✓  21 [desktop] › e2e/08-access-delete.spec.ts:4:1 › another institution's teacher cannot open a document (404), the owner deletes it (4.0s)
+  ✓  22 [desktop] › e2e/phase5.spec.ts:20:1 › phase5: no CSP violations on the main pages and the CSP header is sent (1.2s)
+  ✓  23 [desktop] › e2e/phase5.spec.ts:34:1 › phase5: sign in with the keyboard only (496ms)
+  ✓  24 [desktop] › e2e/phase5.spec.ts:47:1 › phase5: the login redirect never leaves the site (405ms)
+  ✓  25 [desktop] › e2e/phase5.spec.ts:59:1 › phase5: platform admin sees the operations panel with real values (3.0s)
+  ✓  26 [desktop] › e2e/phase5.spec.ts:72:1 › phase5: a teacher cannot read the operations endpoint (540ms)
+  ✓  27 [desktop] › e2e/z-audit.spec.ts:33:1 › audit: overview, wizard and large report (light, English) (7.8s)
+  ✓  28 [desktop] › e2e/z-audit.spec.ts:58:1 › audit: long Greek file name and long Greek text (3.9s)
+  ✓  29 [desktop] › e2e/z-audit.spec.ts:67:1 › audit: Greek interface in dark mode (2.8s)
+  ✓  30 [desktop] › e2e/z-audit.spec.ts:81:1 › audit: AI tab states and model card (2.4s)
+  ✓  31 [desktop] › e2e/z-audit.spec.ts:95:1 › audit: mobile report and navigation (1.8s)
+  ✓  32 [mobile] › e2e/mobile.spec.ts:4:1 › mobile: menu navigation and the history list are usable (797ms)
+  ✓  33 [tablet] › e2e/tablet.spec.ts:7:1 › tablet: navigation and pages fit the screen (1.5s)
+
+  33 passed (1.1m)
+EXIT=0

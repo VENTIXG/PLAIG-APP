@@ -46,3 +46,24 @@ a real installation currently shows "AI-writing analysis: no validated model".
 * At 1440 px the report tab bar scrolls horizontally in Greek (longer labels); all tabs stay reachable by
   scrolling and with the arrow keys.
 * The viewer search field is narrow on phones; it remains usable.
+
+## Phase 5 frontend audit
+
+Executed against the real stack in the Phase 5 E2E run (docs/test-results/phase5-e2e.txt, 33 passed):
+
+| Check | How | Result |
+|---|---|---|
+| Desktop (1440×900), mobile (Pixel 7) | Existing specs and audit screenshots, re-run | Pass; screenshots 01–13 refreshed |
+| **Tablet** (iPad Mini viewport, Chromium) — new project | `e2e/tablet.spec.ts`: overview, history, wizard, repositories, settings; no horizontal overflow | Pass; screenshots `20-tablet-overview.png`, `21-tablet-history.png` |
+| Greek and English, light and dark | `07-greek-theme.spec.ts`, audit screenshots 07, 08, 10 | Pass |
+| Keyboard-only sign-in | `e2e/phase5.spec.ts` (type, Tab, Enter) | Pass |
+| Long documents and long Greek file names | audit specs (19,225-word report with highlights; long Greek title) | Pass |
+| CSP | `phase5.spec.ts`: header present; no CSP violation on 7 main pages | Pass |
+| Login redirect guard | `phase5.spec.ts`: `next=/\evil.example/x` stays on the site | Pass |
+| Operations panel | `phase5.spec.ts`: shown to the platform admin with API values; hidden and 403 for a teacher | Pass |
+
+Fixed during the audit: on tablet widths the overview filter's "Reset" button wrapped onto its own line,
+separated from "Apply"; the two buttons now wrap together.
+
+Not done: an automated accessibility scanner (none is installed), real-device testing (viewport emulation
+only), browsers other than Chromium.

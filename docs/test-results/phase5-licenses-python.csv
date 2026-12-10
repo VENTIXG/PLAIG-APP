@@ -1,0 +1,84 @@
+name,version,license
+alembic,1.20.1,MIT
+amqp,5.4.2,BSD; BSD License
+annotated-doc,0.0.7,MIT
+annotated-types,0.8.0,MIT
+anyio,4.16.0,MIT
+argon2-cffi,25.1.0,MIT
+argon2-cffi-bindings,26.2.0,MIT
+ast_serialize,0.13.1,MIT
+billiard,4.3.2,BSD; BSD License
+celery,5.7.0,BSD-3-Clause
+certifi,2026.11.20,MPL-2.0; Mozilla Public License 2.0 (MPL 2.0)
+cffi,2.1.1,MIT-0
+charset-normalizer,3.5.3,MIT
+click,8.5.1,BSD-3-Clause
+click-didyoumean,0.3.1,MIT; MIT License
+click-plugins,1.1.1.2,BSD License; New BSD
+click-repl,0.4.1,MIT
+cloudpickle,3.1.3,BSD-3-Clause
+coverage,7.18.0,Apache-2.0
+cryptography,51.0.1,Apache-2.0 OR BSD-3-Clause
+fastapi,0.165.2,MIT
+h11,0.16.0,MIT; MIT License
+httpcore,1.0.9,BSD-3-Clause
+httptools,0.9.0,MIT
+httpx,0.29.0,BSD-3-Clause
+idna,3.21,BSD-3-Clause
+iniconfig,2.3.1,MIT
+joblib,1.6.0,BSD-3-Clause
+kombu,5.7.0,BSD-3-Clause
+librt,0.17.0,MIT
+lxml,6.2.1,BSD-3-Clause
+Mako,1.4.3,MIT
+markdown-it-py,4.3.0,MIT License
+MarkupSafe,3.0.4,BSD-3-Clause
+mdurl,0.1.2,MIT License
+mypy,2.4.1,MIT
+mypy_extensions,1.2.0,MIT
+narwhals,2.31.0,MIT
+numpy,2.5.5,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+opentelemetry-api,1.46.1,Apache-2.0
+packaging,26.3,Apache-2.0 OR BSD-2-Clause
+pathspec,1.1.1,Mozilla Public License 2.0 (MPL 2.0)
+pdfminer.six,20260107,MIT
+pillow,13.0.0,MIT-CMU
+pluggy,1.7.0,MIT; MIT License
+prompt_toolkit,3.0.53,BSD License
+psycopg,3.3.9,LGPL-3.0-only
+psycopg-binary,3.3.9,LGPL-3.0-only
+pyarrow,26.0.1,Apache-2.0
+pycparser,3.12,BSD-3-Clause
+pydantic,2.14.4,MIT
+pydantic-settings,2.16.4,MIT
+pydantic_core,2.50.5,MIT
+Pygments,2.21.0,BSD-2-Clause
+pypdfium2,5.15.2,"BSD-3-Clause, Apache-2.0, dependency licenses"
+pytest,9.2.0,MIT
+pytest-cov,7.1.0,MIT
+python-dateutil,2.9.0post0,Apache Software License; BSD License; Dual License
+python-docx,1.2.0,MIT; MIT License
+python-dotenv,1.2.4,BSD-3-Clause
+python-multipart,0.0.34,Apache-2.0
+PyYAML,6.0.4,MIT; MIT License
+redis,8.2.0,MIT
+regex,2026.12.6,Apache-2.0 AND CNRI-Python
+reportlab,5.1.3,"BSD License; BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab Inc."
+rich,15.0.0,MIT; MIT License
+ruff,0.17.6,MIT
+scikit-learn,1.10.0,BSD-3-Clause
+scipy,1.18.1,"BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. All rights reserved. Redistribution and use"
+shellingham,1.5.4,ISC License; ISC License (ISCL)
+six,1.17.0,MIT; MIT License
+SQLAlchemy,2.1.10,MIT
+starlette,1.10.0,BSD-3-Clause
+threadpoolctl,3.8.0,BSD-3-Clause
+typer,0.29.3,MIT
+typing-inspection,0.4.5,MIT
+typing_extensions,4.16.0,PSF-2.0
+tzlocal,5.4.5,MIT
+uvicorn,0.55.0,BSD-3-Clause
+uvloop,0.23.0,Apache Software License; MIT License
+vine,5.1.0,BSD; BSD License
+watchfiles,1.3.0,MIT; MIT License
+websockets,17.4,BSD-3-Clause

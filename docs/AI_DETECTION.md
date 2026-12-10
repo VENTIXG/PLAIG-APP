@@ -73,6 +73,10 @@ It is not claimed to be state of the art.
   report was written by `ml/pipeline/evaluate.py` for exactly that artefact (sha256, name, version),
   uses criteria `criteria-aidetect-1`, and every criterion passed; languages are restricted to those
   validated **and** built into the artefact. Otherwise the entry is `registered` and never runs.
+* Phase 5: the criteria are **recomputed from the report's measured values** (`CRITERIA_GATES`, kept identical
+  to the criteria file by a test); a report whose pass flags disagree with its values is refused
+  (`EVALUATION_CRITERIA_NOT_MET`). TEST FIXTURE artefacts are refused (`MODEL_IS_TEST_FIXTURE`) unless
+  `AG_ALLOW_TEST_FIXTURE_MODELS=true` in a non-production environment, both at registration and at load time.
 * `academicguard withdraw-ai-model` stops a model immediately.
 * At run time the artefact's sha256 is checked against the registry; a mismatch, a missing or a
   malformed file gives `model_unavailable` with `MODEL_ARTIFACT_CHECKSUM_MISMATCH` /

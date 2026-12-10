@@ -28,3 +28,21 @@ describe("download file names", () => {
     expect(sanitizeFilename("x".repeat(500)).length).toBe(120);
   });
 });
+
+describe("safeNextPath (post-login redirect)", () => {
+  it("keeps same-origin paths with query and hash", async () => {
+    const { safeNextPath } = await import("@/lib/api");
+    expect(safeNextPath("/documents/abc?tab=x#similarity")).toBe("/documents/abc?tab=x#similarity");
+    expect(safeNextPath("/")).toBe("/");
+  });
+  it("rejects open-redirect forms", async () => {
+    const { safeNextPath } = await import("@/lib/api");
+    for (const bad of ["//evil.example", "/\\evil.example", "/\\/evil.example", "https://evil.example",
+                       "javascript:alert(1)", "/%0d%0a", "\u0000/x", "/\t/evil.example", "/login", "/login?next=/x",
+                       "", null, undefined, "documents"]) {
+      const r = safeNextPath(bad as string);
+      expect(r.startsWith("/") && !r.startsWith("//") && !r.includes("\\")).toBe(true);
+      expect(r === "/" || r === "/%0d%0a").toBe(true);
+    }
+  });
+});

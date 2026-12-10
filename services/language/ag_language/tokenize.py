@@ -7,14 +7,15 @@ from dataclasses import dataclass
 import regex
 
 # A word: letters / combining marks / digits, optionally joined by internal apostrophes
-# or hyphens ("don't", "state-of-the-art", "Κ'σαι" are single tokens).
+# or hyphens ("don't", "state-of-the-art", "Κ'σαι" are single tokens). A soft hyphen (U+00AD, an invisible
+# hyphenation point common in PDF/DOCX exports) inside a word does not split it (Phase 5 audit finding).
 _WORD_RE = regex.compile(
-    r"\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{M}\p{N}]+(?:['’ʼ\-‐‑][\p{L}\p{M}\p{N}]+)*",
+    r"\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{M}\p{N}]+(?:['’ʼ\-‐‑\u00AD][\p{L}\p{M}\p{N}]+)*",
     regex.UNICODE,
 )
 _LETTER_RE = regex.compile(r"\p{L}")
 _TOKEN_RE = regex.compile(
-    r"(?P<word>\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{M}\p{N}]+(?:['’ʼ\-‐‑][\p{L}\p{M}\p{N}]+)*)"
+    r"(?P<word>\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{M}\p{N}]+(?:['’ʼ\-‐‑\u00AD][\p{L}\p{M}\p{N}]+)*)"
     r"|(?P<space>\s+)"
     r"|(?P<punct>\p{P})"
     r"|(?P<symbol>.)",

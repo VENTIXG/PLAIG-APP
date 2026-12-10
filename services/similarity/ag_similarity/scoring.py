@@ -121,9 +121,16 @@ def _clip(intervals: list[Interval], allowed: list[Interval]) -> list[Interval]:
 
 
 def _pct(num: int, den: int) -> float | None:
+    """Percentage with two decimals. Rounding never changes the meaning of a figure (Phase 5 audit):
+    a non-zero numerator is never shown as 0.00 % and an incomplete match never as 100.00 %."""
     if den <= 0:
         return None
-    return round(100.0 * num / den, 2)
+    p = round(100.0 * num / den, 2)
+    if num > 0 and p <= 0.0:
+        p = 0.01
+    if num < den and p >= 100.0:
+        p = 99.99
+    return p
 
 
 def compute_report(n_words: int, matches: list[MatchEvidence], cfg: ExclusionConfig, *,

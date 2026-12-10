@@ -223,3 +223,41 @@ def test_language_confidence_is_independent_field():
     r = identify_language(" ".join(ENGLISH_PARAGRAPHS)).to_dict()
     assert set(r) >= {"language", "confidence", "method"}
     assert "ai" not in " ".join(r).lower()
+
+
+def test_soft_hyphen_inside_a_word_does_not_split_it():
+    """Phase 5 audit: 'A\\u00adB' was counted as two words."""
+    from ag_language.tokenize import count_words, iter_words
+
+    assert count_words("Hyphen­ation is invisible.") == 3
+    assert [w for _, _, w in iter_words("σύγ­χρονη τέχνη")] == ["σύγ­χρονη", "τέχνη"]
+    assert count_words("­ alone ­") == 1
+
+
+def test_bounded_lookback_segmentation_is_identical_and_linear(monkeypatch):
+    """Phase 5 benchmark: segmentation was quadratic (look-behind regexes scanned from offset 0).
+    The bounded window must give exactly the same sentences as an unbounded search."""
+    import random
+    import time
+
+    from ag_language import segmentation as seg
+
+    parts = ["Dr. Smith arrived at 5 p.m. yesterday, e.g. before dinner.", "He left early!",
+             "Πού είναι το βιβλίο; Το άφησα στο γραφείο· μετά έφυγα.", "Ο κ. Παπαδόπουλος ήρθε π.χ. νωρίς.",
+             "Version 3.14 is out... Really?", "J. R. R. Tolkien wrote books.", "«Ναι;» ρώτησε.",
+             "See www.example.org for details.", "U.S.A. is a country. It is large."]
+    rnd = random.Random(7)
+    text = " ".join(rnd.choice(parts) for _ in range(600))
+    fast = seg.segment_sentences(text)
+    monkeypatch.setattr(seg, "_LOOKBACK", 10**9)
+    reference = seg.segment_sentences(text)
+    assert fast == reference
+    monkeypatch.setattr(seg, "_LOOKBACK", 256)
+    small, big = " ".join(parts) * 50, " ".join(parts) * 400
+    t0 = time.perf_counter()
+    seg.segment_sentences(small)
+    t_small = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    seg.segment_sentences(big)
+    t_big = time.perf_counter() - t0
+    assert t_big < t_small * 8 * 3  # 8x the text: linear (with slack), not 64x

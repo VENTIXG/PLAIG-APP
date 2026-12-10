@@ -179,7 +179,8 @@ Other statuses: `INSUFFICIENT_QUALIFYING_TEXT`, `EXCEEDS_MAXIMUM_LENGTH`, `UNSUP
 
 ## 10. Licensing of runtime dependencies
 
-Taken from installed package metadata (2026-12-07).
+Taken from installed package metadata (2026-12-07). The complete Phase 5 inventory, with the items that need
+legal review, is docs/DEPENDENCIES.md.
 
 | Package | Version | License |
 |---------|---------|---------|
@@ -206,3 +207,15 @@ Taken from installed package metadata (2026-12-07).
 
 No AGPL/GPL component is linked. A legal review of the final distribution is still required
 (PRIVACY.md §6).
+
+## 11. Phase 5 additions
+
+| Component | Where | Purpose |
+|---|---|---|
+| Per-user rate limiter | `packages/core/ag_core/ratelimit.py`, called from `ag_api.deps.current_principal` | Fixed one-minute windows in Redis per user for writes, search and exports; fails open if Redis is down |
+| Readiness and operations | `ag_core/services/operations.py`; `GET /ready`; `GET /api/v1/system/operations`; admin page "System health → Operations" | Readiness of database, schema revision, broker, storage; queue depth, workers, stalled jobs, 24 h metrics. Counts only |
+| Model release gate | `ag_core/services/ai_writing.py` (`CRITERIA_GATES`, `is_test_fixture`, `fixtures_allowed`) | Validation from measured values; fixtures blocked in production |
+| Institutional profile | `docker-compose.institutional.yml`, `infrastructure/caddy/Caddyfile` | TLS reverse proxy, restart policies, log rotation, resource limits |
+| Backup / restore | `scripts/backup.sh`, `scripts/restore.sh` | Consistent (`--quiesce`) backups without secrets; verified restore |
+| Acceptance and benchmark harnesses | `scripts/acceptance_test.py`, `scripts/benchmark.sh`, `scripts/benchmark_performance.py` | Reproducible end-to-end checks and measurements against a running stack |
+| Build behind TLS proxies | `infrastructure/docker/*.Dockerfile` | Optional BuildKit secret `extra_ca`, never stored in the image |

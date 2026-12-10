@@ -62,7 +62,7 @@ made.** Each deploying institution must carry out its own assessment (see §6).
 | Gap | Notes |
 |-----|-------|
 | Data-subject requests (access, export, rectification) | No export endpoint yet. Deletion exists per document, not per student. A per-student erasure must find all of a student's submissions (the schema supports it). |
-| Backups | Deleted data persists in backups until they expire; backup retention must be aligned with policy. |
+| Backups | Deleted data persists in backups until they expire. Phase 5 adds backup/restore scripts and a documented procedure to re-apply deletions after a restore (BACKUP_RESTORE.md §4); backup retention must still be aligned with policy. |
 | Audit log retention | Audit events are kept indefinitely. A policy is needed. |
 | Encryption at rest | Relies on disk/volume encryption of the host; not implemented in the application. |
 | Transparency information | Notices to students and staff about processing are the institution's responsibility. |
@@ -90,7 +90,34 @@ deployment. This list is not exhaustive and is not legal advice:
 6. Retention periods for submissions, extracted text, audit logs and backups.
 7. International transfers if any hosting or later component is outside the EEA.
 8. Copyright and licensing of student works and of any future source repository used for similarity matching.
-9. Licences of third-party components in distributed builds (see ARCHITECTURE.md §10, e.g. psycopg LGPL-3.0).
+9. Licences of third-party components in distributed builds (see DEPENDENCIES.md, e.g. psycopg LGPL-3.0).
+
+## 9. Phase 5 review
+
+Verified in Phase 5 (tests named are in the recorded full run, TEST_RESULTS.md):
+
+* **Tenant isolation** — automated sweep of all 68 object operations by users of another institution and by a
+  same-institution teacher without access: no data, no marker text, nothing changed
+  (`test_tenant_isolation_sweep.py`).
+* **Deletion** — the acceptance test (step 24) deletes a submission on the real Docker stack; afterwards the
+  document, its report and its export return 404 and it no longer appears in listings, while the
+  repository source made from another file stays (docs/test-results/phase5-acceptance.json).
+* **Backups** — contain student documents but **no secret values**; deletions are **not** applied to backups
+  already taken (BACKUP_RESTORE.md §4). Do not promise instant erasure from backups; state the backup
+  retention period in the privacy notice.
+* **Operational data** — `/system/operations` and logs contain counts, codes, durations and identifiers only;
+  no document text. No external monitoring, analytics or telemetry is added by default; the institutional
+  profile only exposes local endpoints for the operator's own monitoring.
+* **Training** — student documents are never used to train or evaluate models; the ML pipeline reads only the
+  public datasets listed in DATASET_CARD.md.
+* **Human oversight** — no automatic penalty, grade, ranking or "risk score" per student exists anywhere in the
+  API or UI. The teacher review records the teacher's reasoning and the student's explanation
+  (`student_explanation` entries); the system takes no action on them.
+* **AI-writing** — remains unavailable (no validated model), so the Annex III question in §6 item 3 does not
+  arise for this build; it must be answered before any model is enabled.
+
+Still open (unchanged): per-student data-subject export, audit-log retention policy, application-level
+encryption at rest, staff hard deletion.
 
 ## 7. Phase 2 additions (similarity)
 

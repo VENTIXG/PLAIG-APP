@@ -66,17 +66,19 @@ export default function OverviewPage() {
               ))}
             </Select>
           </Field>
-          <Button type="submit">{t.overview.apply}</Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              const empty = { from: "", to: "", classroom: "" };
-              setDraft(empty);
-              setFilters(empty);
-            }}
-          >
-            {t.overview.reset}
-          </Button>
+          <div className="flex gap-2">
+            <Button type="submit">{t.overview.apply}</Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const empty = { from: "", to: "", classroom: "" };
+                setDraft(empty);
+                setFilters(empty);
+              }}
+            >
+              {t.overview.reset}
+            </Button>
+          </div>
         </form>
       )}
 

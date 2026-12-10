@@ -12,7 +12,9 @@ disabled unless an operator configures a provider AND enables external transmiss
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -127,6 +129,18 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+_MARKUP_RE = re.compile(r"<[^<>]{1,40}>")
+
+
+def clean_title(title: str | None) -> str | None:
+    """Plain-text title: providers return JATS/HTML markup (``<i>``, ``<sub>``) and entities (``&amp;``)
+    in titles (seen live from Crossref in Phase 5). Stored and displayed values must be plain text."""
+    if title is None:
+        return None
+    t = html.unescape(_MARKUP_RE.sub("", title))
+    return " ".join(t.split()) or None
+
+
 def parse_openalex(payload: dict) -> list[SourceRecord]:
     out = []
     for r in payload.get("results", []):
@@ -139,7 +153,7 @@ def parse_openalex(payload: dict) -> list[SourceRecord]:
         if doi and doi.startswith("https://doi.org/"):
             doi = doi[len("https://doi.org/"):]
         out.append(SourceRecord(
-            provider="openalex", provider_id=r.get("id") or "", title=r.get("title"),
+            provider="openalex", provider_id=r.get("id") or "", title=clean_title(r.get("title")),
             authors=[(a.get("author") or {}).get("display_name") for a in r.get("authorships", [])
                      if (a.get("author") or {}).get("display_name")],
             publication_year=r.get("publication_year"), doi=doi,
@@ -157,7 +171,7 @@ def parse_crossref(payload: dict) -> list[SourceRecord]:
         issued = ((r.get("issued") or {}).get("date-parts") or [[None]])[0]
         licenses = [lic.get("URL") for lic in r.get("license", []) if lic.get("URL")]
         out.append(SourceRecord(
-            provider="crossref", provider_id=r.get("DOI") or "", title=(r.get("title") or [None])[0],
+            provider="crossref", provider_id=r.get("DOI") or "", title=clean_title((r.get("title") or [None])[0]),
             authors=[a for a in authors if a], publication_year=issued[0] if issued else None, doi=r.get("DOI"),
             url=r.get("URL"), fulltext_status="metadata_only", fulltext_url=None,
             license=licenses[0] if licenses else None, language=r.get("language"), retrieved_at=_now(),

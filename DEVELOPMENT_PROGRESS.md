@@ -6,7 +6,7 @@
 | 2 | Advanced plagiarism and document similarity engine | **Complete** (2026-12-10). See docs/PHASE_2_HANDOFF.md |
 | 3 | AI-writing detection: datasets, models, evaluation | **Complete as an engine; no model validated** (2026-12-10). See docs/PHASE_3_HANDOFF.md |
 | 4 | Premium frontend and academic reporting platform | **Complete** (2026-12-10). See docs/PHASE_4_HANDOFF.md. AI writing still shows "no validated model" |
-| 5 | Hardening and deployment (proposed) | Not started |
+| 5 | Final integration, scientific validation, security and production QA | **Complete** (2026-12-10). See docs/PHASE_5_HANDOFF.md and docs/FINAL_AUDIT.md. No AI-writing model validated |
 
 ## Phase 1 checklist
 
@@ -112,3 +112,20 @@
 - Choose a project license.
 - Server-side "analyse after processing" so analyses do not depend on an open browser page (Phase 4 handoff §5).
 - PDF page rendering with highlight overlay; tagged PDF exports; automated accessibility checks in CI.
+
+## Phase 5 checklist
+
+- [x] Capability inventory with classifications (docs/FINAL_AUDIT.md)
+- [x] Clean Docker installation from the final files; institutional profile with TLS
+- [x] Full regression: 392 pytest, 43 vitest, typecheck, ruff, migration round trip, 33 E2E (executed)
+- [x] Independent validation: document processing (8), similarity English/Greek (18)
+- [x] Providers validated live (OpenAlex, Crossref); others blocked and documented
+- [x] Model audit and release enforcement (8 tests); model and dataset cards
+- [x] Security review (OWASP-informed), rate limits, CSP, open-redirect fix, dependency and licence audit
+- [x] Tenant-isolation sweep (68 operations)
+- [x] Privacy, retention and backup review; backup/restore scripts with a verified restore
+- [x] Performance benchmarks and the quadratic-segmentation fix; query plans
+- [x] Reliability: revision race fixed; failure-recovery tests
+- [x] Observability: `/ready`, operations endpoint and panel
+- [x] Frontend audit incl. tablet; 24-step acceptance test on the final images (all PASS)
+- [x] Documentation set and final readiness per subsystem

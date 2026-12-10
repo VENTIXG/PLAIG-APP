@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import redis
-from ag_core.authz import Principal
+from ag_core.authz import Principal, require_platform_admin
 from ag_core.config import get_settings
+from ag_core.services import operations
 from ag_core.services.capabilities import capabilities_dict
 from ag_core.storage import get_storage
 from fastapi import APIRouter, Depends, Response
@@ -45,3 +46,12 @@ def health(response: Response, db: Session = Depends(get_db)):
 def capabilities(db: Session = Depends(get_db), _principal: Principal = Depends(current_principal)):
     """What this installation can actually do. Unavailable engines are reported explicitly."""
     return capabilities_dict(db)
+
+
+@router.get("/operations")
+def operations_status(db: Session = Depends(get_db), principal: Principal = Depends(current_principal)):
+    """Installation-wide operational status for platform administrators: readiness, queue depth, responding
+    workers, job counts and 24-hour processing metrics, model registry states, provider states, free storage.
+    Numbers and states only; no document content, titles or personal data."""
+    require_platform_admin(principal)
+    return operations.operational_status(db)

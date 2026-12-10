@@ -1,7 +1,10 @@
+# syntax=docker/dockerfile:1
 FROM node:22-alpine AS deps
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Optional CA bundle for TLS-intercepting proxies (see python.Dockerfile); never baked into the image.
+RUN --mount=type=secret,id=extra_ca,required=false sh -c \
+    'if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; npm ci --no-audit --no-fund'
 
 FROM node:22-alpine AS build
 WORKDIR /web

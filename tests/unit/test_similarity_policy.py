@@ -208,3 +208,22 @@ def test_threshold_boundaries():
         ExclusionConfig.from_dict({"min_source_percent": 101})
     with pytest.raises(ValueError):
         ExclusionConfig.from_dict({"excluded_intervals": [[5, 1]]})
+
+
+def test_rounding_never_hides_a_match_or_overstates_coverage():
+    """Phase 5 audit: 1 matched word of 300 000 rounded to 0.0 %, 299 999 of 300 000 to 100.0 %."""
+    from ag_similarity.scoring import ExclusionConfig, MatchEvidence, compute_report
+
+    n = 300_000
+    one = MatchEvidence(id="m1", source_id="s", repository_id=None, kind="exact", q_start=10, q_end=11)
+    rep = compute_report(n, [one], ExclusionConfig(min_match_words=0))
+    assert rep["union_matched_word_count"] == 1
+    assert rep["filtered_similarity"] == 0.01 and rep["raw_similarity"] == 0.01
+    almost = MatchEvidence(id="m2", source_id="s", repository_id=None, kind="exact", q_start=1, q_end=n)
+    rep = compute_report(n, [almost], ExclusionConfig(min_match_words=0))
+    assert rep["union_matched_word_count"] == n - 1
+    assert rep["filtered_similarity"] == 99.99
+    full = MatchEvidence(id="m3", source_id="s", repository_id=None, kind="exact", q_start=0, q_end=n)
+    assert compute_report(n, [full], ExclusionConfig())["filtered_similarity"] == 100.0
+    assert compute_report(n, [], ExclusionConfig())["filtered_similarity"] == 0.0
+    assert compute_report(0, [], ExclusionConfig())["filtered_similarity"] is None

@@ -1,0 +1,24 @@
+# Reverse proxy for the institutional profile (docker-compose.institutional.yml).
+# Caddy terminates TLS (automatic certificates for a public name, an internal CA for "localhost")
+# and forwards everything to the web container, which proxies /api/* to the API.
+{$AG_PUBLIC_HOST:localhost} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	# Upload limit slightly above AG_MAX_UPLOAD_BYTES (default 100 MiB).
+	request_body {
+		max_size 110MB
+	}
+	# Operational endpoints stay inside the host (monitor them on 127.0.0.1:8000 or via the admin UI).
+	@internal path /ready /health /metrics
+	respond @internal 404
+	reverse_proxy web:3000
+	log {
+		output stdout
+		format json
+		# Request bodies and query strings are not logged by Caddy's default access log fields
+		# beyond the URI; document content never appears in URIs in this application.
+	}
+}

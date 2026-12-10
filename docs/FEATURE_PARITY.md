@@ -14,7 +14,7 @@ something outside the repository (a model, a licence, network access, legal revi
 follow the five-phase plan (1 foundation · 2 similarity · 3 AI-writing · 4 reports and UI · 5
 hardening and deployment).
 
-| Capability | Status after Phase 4 | What exists now | API status when unavailable | Planned |
+| Capability | Final status (Phase 5) | What exists now | API status when unavailable | Planned |
 |------------|----------------------|-----------------|-----------------------------|---------|
 | AI-generated text detection | **Unavailable — no validated model** (Phase 3) | Complete engine (windows, calibrated linear model runtime, six result statuses, job, API, storage, UI panel), reproducible data/training/evaluation pipeline and a registry gate. The English model trained in Phase 3 failed one pre-registered criterion (OOD human FPR 7.26 % > 5 %); Greek has insufficient public data (AI_DETECTION_EVALUATION.md) | `AI_MODEL_UNAVAILABLE`; per document `model_unavailable` / `insufficient_data` | new model version with new data |
 | AI-paraphrased text detection | **Unavailable** | Measured only as an evaluation category (24.7 % of model-paraphrased AI windows flagged by the non-validated English model); no dedicated model | `AI_MODEL_UNAVAILABLE` | later |
@@ -22,7 +22,7 @@ hardening and deployment).
 | Plagiarism / similarity detection against **indexed** sources | **Implemented** | Repositories, sandboxed source ingestion, rolling-hash + robust winnowing index, verified exact matching with maximal extension, Smith–Waterman approximate matching, MinHash/LSH candidates, union scoring, attribution with alternates, reversible filters, report revisions (SIMILARITY_ENGINE.md) | – | – |
 | Coverage beyond the installation's own repositories | **Unavailable** | Coverage is exactly the indexed sources listed in each run; no global corpus | each run's `coverage` record | – |
 | Internet source matching | **Unavailable / blocked** | Provider interface and status only; no search adapter (needs a licensed provider, credentials, legal review and opt-in external transmission); SSRF-safe single-URL ingestion exists but is disabled by default | `INTERNET_SEARCH_NOT_CONFIGURED`, `URL_INGESTION_DISABLED` | later, after review |
-| Academic publication metadata | **Experimental** (opt-in) | OpenAlex and Crossref metadata adapters → metadata-only sources (never matched). CORE, Europe PMC, arXiv, DOAJ, Greek repositories: not implemented (hosts unreachable from the development environment) | `ACADEMIC_PROVIDER_DISABLED`, `…_NOT_IMPLEMENTED` | – |
+| Academic publication metadata | **Experimental** (opt-in) | OpenAlex and Crossref metadata adapters → metadata-only sources (never matched); validated live in Phase 5 (English and Greek queries). CORE, Europe PMC, arXiv, DOAJ, Greek repositories: not implemented (hosts unreachable from the development environment) | `ACADEMIC_PROVIDER_DISABLED`, `…_NOT_IMPLEMENTED` | – |
 | Academic publication **full-text** matching | **Foundation** | Only for open-access full texts an operator uploads into a repository; no subscription content | – | – |
 | Cross-document comparison (submission↔submission, within class, cross-class, previous drafts, batch) | **Implemented** | Scoped comparisons; previous drafts labelled and excludable; self-comparison impossible | – | – |
 | Previous-submission repository | **Implemented** | Explicit indexing only, with a recorded authorization basis; passages hidden by default (`match_only`) | – | – |
@@ -40,14 +40,31 @@ hardening and deployment).
 | Teacher review notes | **Implemented** (Phase 4) | Private per-teacher review status and notes linked to passages; no automatic discipline | – | – |
 | Report export (PDF with Greek fonts, CSV, JSON, bulk) | **Implemented** (Phase 4) | Server-generated from stored results; passages follow permissions | – | – |
 | English / Greek interface | **Implemented** (Phase 4) | Full parity enforced by tests; language never changes results | – | – |
-| Accessibility | **Practices implemented, not certified** | WCAG 2.2 AA practices (ACCESSIBILITY.md); no formal audit | – | 5 |
+| Accessibility | **Practices implemented, not certified** | WCAG 2.2 AA practices (ACCESSIBILITY.md); manual keyboard walk-through and contrast checks (Phase 4); no automated accessibility scanner, no formal audit | – | – |
 | Institutions, classrooms, assignments, pseudonymous students | **Implemented** (API and UI) | Classroom, assignment, student, repository and administration pages (Phase 4) | – | – |
-| Local deployment | **Implemented** | CPU-only; Docker Compose | – | – |
-| Cloud deployment | **Foundation** | Stateless API/worker; storage abstraction | – | 5 |
-| SSO / LMS integration | **Not implemented** | – | – | 5 |
+| Local deployment | **Implemented** | CPU-only; Docker Compose (clean install re-verified in Phase 5) | – | – |
+| Institutional deployment | **Implemented** (Phase 5) | Docker Compose + Caddy TLS overlay, restart policies, log rotation, backup/restore scripts with a tested restore, `/ready` and an operations panel; no Kubernetes or paid service needed | – | – |
+| SSO / LMS integration | **Not implemented** | – | – | – |
 
 AcademicGuard does not reproduce any vendor's proprietary matching implementation, internal
 settings or databases; similarity percentages are not comparable with other products' numbers.
+
+## Parity with commercial tools: functional similarity vs demonstrated equivalence
+
+Commercial academic-integrity products (Turnitin is the best-known example) combine three things: software
+features, **proprietary content databases** (web crawls, publisher agreements, a global archive of prior
+student papers) and **proprietary AI-writing models**. AcademicGuard can reproduce only the first.
+
+| Aspect | AcademicGuard | Claim level |
+|---|---|---|
+| Workflow features (upload, reports with highlighted sources, exclusions, exports, teacher review, Greek/English UI) | Implemented and tested | **Functional similarity**: comparable user-facing capability, independently designed |
+| Matching against the installation's own repositories | Implemented, evaluated on constructed and independent hand-built cases | Functional similarity; **no demonstrated equivalence** — no side-by-side comparison with any commercial product was possible or performed |
+| Commercial content databases (internet index, publisher content, global student-paper archive) | **Unavailable** — not accessible, not imitated | – |
+| Commercial AI-writing models and their reported accuracy | **Unavailable** — no access to private models, data or APIs; our own models did not pass validation | – |
+| Similarity percentages | Defined in SCORING_POLICY.md | **Not comparable** with any other product's numbers |
+
+No statement in this repository claims equivalence with, endorsement by, or access to the internals of any
+vendor (RESEARCH.md records what was and was not accessible).
 
 ## Honesty guarantees enforced by tests
 
@@ -68,3 +85,7 @@ settings or databases; similarity percentages are not comparable with other prod
   server and recorded as revisions (E2E `03-similarity.spec.ts`).
 * Job progress comes only from completed stages; a queued job shows 0 of 5
   (`test_queued_job_reports_real_state`).
+* Phase 5: a model is validated only from measured values that pass the gates, never from a report's pass
+  flags; TEST FIXTURE models cannot run in production (`test_model_release_policy.py`). Rounding never shows
+  a real match as 0 % or a partial match as 100 % (`test_rounding_never_hides_a_match_or_overstates_coverage`,
+  `format.test.ts`).

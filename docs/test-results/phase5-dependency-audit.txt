@@ -1,0 +1,19 @@
+# Phase 5 dependency vulnerability audit (2026-12-10, run in this sandbox)
+# Python production:  uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt > req-prod.txt   (64 packages)
+#                     uvx pip-audit -r req-prod.txt --no-deps --disable-pip --progress-spinner off
+# Python all groups:  uv export --frozen --all-groups ... > req-all.txt (86 packages); same pip-audit command
+# Web production:     cd apps/web && npm audit --omit=dev
+# Web all:            cd apps/web && npm audit
+===== pip-audit.txt
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Downloading pip (1.9MiB)
+ Downloaded pip
+Installed 28 packages in 67ms
+No known vulnerabilities found
+===== pip-audit-all.txt
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+No known vulnerabilities found
+===== npm-audit-prod.txt
+found 0 vulnerabilities
+===== npm-audit-all.txt
+found 0 vulnerabilities

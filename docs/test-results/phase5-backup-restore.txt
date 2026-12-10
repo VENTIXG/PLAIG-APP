@@ -1,0 +1,42 @@
+# Phase 5 backup and restore test on the final images, Thu Dec 10 16:18:25 UTC 2026
+$ scripts/acceptance_test.py --keep --state STATE (steps 1-21, keeps the data)
+20 PASS restart application
+21 PASS verify persistence
+22 PASS unauthorized access
+$ scripts/backup.sh --compose --quiesce BACKUP_DIR
+ Container academicguard-beat-1 Starting 
+ Container academicguard-api-1 Starting 
+ Container academicguard-worker-1 Started 
+ Container academicguard-beat-1 Started 
+ Container academicguard-api-1 Started 
+$ ls BACKUP_DIR; cat manifest.json
+SHA256SUMS
+config.env
+db.dump
+manifest.json
+models.tar
+storage.tar
+{'format': 'academicguard-backup-1', 'created_at': '2026-12-10T16:18:54Z', 'mode': 'compose', 'schema_revision': '0004', 'quiesced': 1, 'secrets_included': False}
+tables with rows: 5
+$ grep secrets in config.env (must be redacted)
+POSTGRES_PASSWORD=<value check>
+AG_SECRET_KEY=<value check>
+2
+$ AG_API_PORT=8100 AG_WEB_PORT=3100 docker compose -p agrestore up -d   (separate volumes, same .env)
+ Container agrestore-web-1 Starting 
+ Container agrestore-web-1 Started 
+$ scripts/restore.sh --compose --project agrestore BACKUP_DIR
+ Container agrestore-migrate-1 Waiting 
+ Container agrestore-redis-1 Healthy 
+ Container agrestore-migrate-1 Exited 
+ Container agrestore-api-run-cec35e798c0b Creating 
+ Container agrestore-api-run-cec35e798c0b Created 
+restored from <scratch>/bk-final (schema "schema_revision": "0004")
+$ scripts/acceptance_test.py --base http://localhost:3100 --verify-state STATE
+{"report_identical": true, "text_identical": true, "original_identical": true, "export_matches_stored": true}
+{
+  "report_identical": true,
+  "text_identical": true,
+  "original_identical": true,
+  "export_matches_stored": true
+}

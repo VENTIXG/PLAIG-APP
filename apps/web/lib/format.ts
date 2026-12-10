@@ -94,3 +94,24 @@ export function formatDate(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
 }
+
+/**
+ * Format a percentage (0–100) so that rounding never changes its meaning (Phase 5 audit):
+ * a positive value that would round to zero is shown as "<0.1%", and a value below 100 that would
+ * round to 100 as ">99.9%". Exact 0 and exact 100 are shown as they are.
+ */
+export function formatPercent(p: number | null | undefined, locale: string, digits = 1): string {
+  if (p == null || !Number.isFinite(p)) return "—";
+  const nf = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const step = 10 ** -digits;
+  const rounded = Math.round(p / step) * step;
+  if (p > 0 && rounded <= 0) return `<${nf.format(step)}%`;
+  if (p < 100 && rounded >= 100) return `>${nf.format(100 - step)}%`;
+  return `${nf.format(p)}%`;
+}
+
+/** A share (0–1) as a percentage, with the same rounding guarantees as formatPercent. */
+export function formatShare(s: number | null | undefined, locale: string, digits = 0): string {
+  if (s == null || !Number.isFinite(s)) return "—";
+  return formatPercent(s * 100, locale, digits);
+}

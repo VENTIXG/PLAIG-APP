@@ -23,7 +23,9 @@ FIXTURE_CFG = FeatureConfig(bits=12, char_ns=(), word_ns=(1,))
 
 def build_fixture_artifact(path: Path, *, name: str = "TEST-FIXTURE-aidetect", version: str = "0.0.1-test",
                            languages: tuple[str, ...] = ("en",), bias: float = -4.0, marker_weight: float = 40.0,
-                           thresholds: tuple[float, float] = (0.9, 0.2)) -> str:
+                           thresholds: tuple[float, float] = (0.9, 0.2), declare_fixture: bool = True) -> str:
+    """``declare_fixture=False`` omits the TEST FIXTURE marker from the artefact's training note; it is
+    used only to test that the registry gate re-checks report values for non-fixture artefacts."""
     weights = array("f", [0.0] * FIXTURE_CFG.dim)
     for k in extract(MARKER, FIXTURE_CFG):
         weights[k] = marker_weight
@@ -33,7 +35,8 @@ def build_fixture_artifact(path: Path, *, name: str = "TEST-FIXTURE-aidetect", v
            "weights_f32_b64": base64.b64encode(weights.tobytes()).decode("ascii"),
            "calibration": {"method": "identity (TEST FIXTURE)", "a": 1.0, "b": 0.0},
            "thresholds": {"ai": thresholds[0], "low": thresholds[1]},
-           "training": {"note": "TEST FIXTURE - not trained, not a detector"}}
+           "training": {"note": "TEST FIXTURE - not trained, not a detector" if declare_fixture
+                        else "registry-gate test artefact (tests only); not trained, not a detector"}}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.compress(json.dumps(doc, sort_keys=True).encode("utf-8"), mtime=0))
     return file_sha256(path)

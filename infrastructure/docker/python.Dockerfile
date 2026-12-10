@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # One image for the API, the Celery worker and Celery beat (same code, different command).
 # Tesseract is included so OCR capability reporting is identical in the API and the worker;
 # build with --build-arg INSTALL_OCR=false to omit it (OCR then reports OCR_UNAVAILABLE).
@@ -18,12 +19,16 @@ RUN if [ "$INSTALL_OCR" = "true" ]; then \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 
-RUN pip install --no-cache-dir uv==0.11.32
+# Optional: behind a TLS-intercepting proxy, pass its CA bundle as a build secret (never baked into the image):
+#   docker build --secret id=extra_ca,src=/path/to/ca.pem ...
+# CA_ENV points pip/uv at the bundle only when the secret is present.
+ARG CA_ENV='if [ -s /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca SSL_CERT_FILE=/run/secrets/extra_ca; fi'
+RUN --mount=type=secret,id=extra_ca,required=false sh -c "$CA_ENV; pip install --no-cache-dir uv==0.11.32"
 
 WORKDIR /app
 # Dependencies first (cached layer), then the project itself.
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=secret,id=extra_ca,required=false sh -c "$CA_ENV; uv sync --frozen --no-dev --no-install-project"
 COPY packages ./packages
 COPY services ./services
 COPY apps/api ./apps/api
@@ -32,7 +37,7 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 # AI-writing model artefacts (only validated ones are used; see ml/README.md). AG_AI_MODEL_DIR=/app/ml/artifacts
 COPY ml/artifacts ./ml/artifacts
-RUN uv sync --frozen --no-dev --no-editable
+RUN --mount=type=secret,id=extra_ca,required=false sh -c "$CA_ENV; uv sync --frozen --no-dev --no-editable"
 
 RUN groupadd --system ag && useradd --system --gid ag --home-dir /app --shell /usr/sbin/nologin ag \
  && mkdir -p /data/storage && chown -R ag:ag /data

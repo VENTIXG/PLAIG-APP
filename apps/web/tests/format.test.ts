@@ -50,3 +50,20 @@ describe("formatting", () => {
     expect(errorMessage("SOMETHING_NEW")).toBe("SOMETHING_NEW");
   });
 });
+
+describe("percent formatting never changes the meaning of a figure (Phase 5 audit)", () => {
+  it("never shows a positive value as zero or an incomplete value as 100", async () => {
+    const { formatPercent, formatShare } = await import("@/lib/format");
+    expect(formatPercent(0.01, "en-GB")).toBe("<0.1%");
+    expect(formatPercent(99.99, "en-GB")).toBe(">99.9%");
+    expect(formatPercent(0, "en-GB")).toBe("0.0%");
+    expect(formatPercent(100, "en-GB")).toBe("100.0%");
+    expect(formatPercent(35.62, "en-GB")).toBe("35.6%");
+    expect(formatPercent(35.62, "el-GR")).toBe("35,6%");
+    expect(formatPercent(null, "en-GB")).toBe("—");
+    expect(formatShare(0.0033, "en-GB")).toBe("<1%");
+    expect(formatShare(0.996, "en-GB")).toBe(">99%");
+    expect(formatShare(0.5, "en-GB")).toBe("50%");
+    expect(formatShare(undefined, "en-GB")).toBe("—");
+  });
+});

@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     # the flagged windows are removed from their API responses. Institution admins see the full
     # result. None (default) = no suppression. Application policy, not a scientific threshold.
     ai_report_suppress_below_percent: float | None = None
+    # TEST FIXTURE models (tests/fixtures/ai_models.py) react to an artificial marker and are not detectors.
+    # They may be registered and loaded only when this is true AND the environment is not production
+    # (the test suite and the throw-away E2E database). Never enable in a real deployment.
+    allow_test_fixture_models: bool = False
 
     # privacy
     default_retention_days: int | None = None  # None = keep until deleted by an authorised user
@@ -95,6 +99,11 @@ class Settings(BaseSettings):
     academic_provider_contact: str | None = None  # operator e-mail for polite API pools; never user data
     openalex_api_key: SecretStr | None = None
     internet_search_provider: str | None = None  # no adapter is implemented; see docs/SOURCE_PROVIDERS.md
+
+    # per-user API rate limits, requests per minute (Phase 5; ag_core/ratelimit.py). 0 disables a bucket.
+    api_rate_limit_write_per_minute: int = 120
+    api_rate_limit_search_per_minute: int = 60
+    api_rate_limit_export_per_minute: int = 30
 
     cors_origins: str = ""
     log_level: str = "INFO"

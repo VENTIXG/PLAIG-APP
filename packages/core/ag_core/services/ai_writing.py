@@ -177,6 +177,8 @@ def load_validated_models(db: Session) -> tuple[dict[str, LinearModel], dict[str
             if not e.artifact_uri or not e.artifact_sha256:
                 raise ModelLoadError("MODEL_ARTIFACT_MISSING", "validated entry without artifact")
             m = get_model(artifact_path(e.artifact_uri), e.artifact_sha256)
+            if is_test_fixture(m) and not fixtures_allowed():
+                raise ModelLoadError("MODEL_IS_TEST_FIXTURE", "test fixture model refused in this deployment")
         except ModelLoadError as exc:
             return {}, {}, exc.code
         for lang in e.languages:
@@ -305,6 +307,44 @@ def windows_of(db: Session, result_id: uuid.UUID) -> list[AiWindowPrediction]:
 # ----------------------------------------------------------------------------- model registry
 
 CRITERIA_ID = "criteria-aidetect-1"
+# The gating thresholds of ml/evaluation/criteria-aidetect-1.json (a test asserts that both agree).
+# register_model re-checks the reported values against them instead of trusting the report's own
+# pass flags, so a hand-edited report with "pass": true cannot validate a model.
+CRITERIA_GATES: dict[str, tuple[str, float]] = {
+    "min_human_test_windows": (">=", 1000),
+    "min_ai_test_windows": (">=", 1000),
+    "in_distribution_fpr": ("<=", 0.01),
+    "in_distribution_fpr_wilson_upper": ("<=", 0.02),
+    "roc_auc": (">=", 0.9),
+    "ece": ("<=", 0.05),
+    "ood_human_fpr": ("<=", 0.05),
+    "pseudo_document_fpr": ("<=", 0.05),
+}
+
+
+def is_test_fixture(model: LinearModel) -> bool:
+    """A model artefact built by tests/fixtures/ai_models.py (or anything that declares itself a fixture)."""
+    meta = " ".join(str(v) for v in (model.metadata or {}).values()).lower()
+    return "fixture" in model.name.lower() or "fixture" in model.version.lower() or "test fixture" in meta
+
+
+def fixtures_allowed() -> bool:
+    s = get_settings()
+    return s.allow_test_fixture_models and s.environment != "production"
+
+
+def failed_criteria(checks: dict) -> list[str]:
+    """Names of the pre-registered gates that the reported values do not meet (missing = failed)."""
+    failed = []
+    for name, (op, limit) in CRITERIA_GATES.items():
+        value = (checks.get(name) or {}).get("value")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            failed.append(name)
+            continue
+        ok = value >= limit if op == ">=" else value <= limit
+        if not ok:
+            failed.append(name)
+    return failed
 
 
 def register_model(db: Session, artifact_file: str, evaluation_report: dict) -> ModelRegistryEntry:
@@ -320,6 +360,10 @@ def register_model(db: Session, artifact_file: str, evaluation_report: dict) -> 
         raise ValidationFailed("model artifact not found in the model directory", code="MODEL_ARTIFACT_MISSING")
     sha = file_sha256(path)
     model = load_artifact(path, sha)
+    fixture = is_test_fixture(model)
+    if fixture and not fixtures_allowed():
+        raise ValidationFailed("test fixture models cannot be registered in this deployment",
+                               code="MODEL_IS_TEST_FIXTURE")
     rep_model = evaluation_report.get("model") or {}
     if rep_model.get("sha256") != sha or rep_model.get("name") != model.name or \
             rep_model.get("version") != model.version:
@@ -331,6 +375,10 @@ def register_model(db: Session, artifact_file: str, evaluation_report: dict) -> 
     checks = evaluation_report.get("criteria_checks") or {}
     passed = bool(checks) and all(c.get("pass") is True for c in checks.values()) and \
         evaluation_report.get("validated") is True
+    if passed and not fixture and failed_criteria(checks):
+        # the report claims success but its own values do not meet the gates: refuse, do not register
+        raise ValidationFailed("the evaluation report's values do not meet the pre-registered criteria",
+                               code="EVALUATION_CRITERIA_NOT_MET")
     langs = [lang for lang in evaluation_report.get("validated_languages", []) if lang in model.languages] \
         if passed else []
     entry = db.execute(select(ModelRegistryEntry).where(

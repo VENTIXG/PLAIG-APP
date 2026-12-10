@@ -1,0 +1,30 @@
+# Phase 5 institutional profile smoke test (Caddy TLS overlay), Thu Dec 10 16:20:03 UTC 2026
+$ docker compose -f docker-compose.yml -f docker-compose.institutional.yml up -d   (AG_PUBLIC_HOST unset -> localhost, Caddy internal CA)
+ Container academicguard-web-1 Starting 
+ Container academicguard-web-1 Started 
+ Container academicguard-proxy-1 Starting 
+ Container academicguard-proxy-1 Started 
+SERVICE    STATUS
+api        Up 17 seconds (healthy)
+beat       Up 16 seconds
+postgres   Up 24 seconds (healthy)
+proxy      Up 6 seconds
+redis      Up 24 seconds (healthy)
+web        Up 6 seconds
+worker     Up 17 seconds
+$ curl --cacert <caddy local root> -sI https://localhost/login
+HTTP/2 200 
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-sr
+strict-transport-security: max-age=31536000
+x-frame-options: DENY
+$ curl https://localhost/api/v1/system/health
+{"status":"ok","components":{"database":"ok","broker":"ok","storage":"ok"}}
+$ curl -o /dev/null -w %{http_code} https://localhost/ready   (must not be exposed)
+404
+$ curl -o /dev/null -w %{http_code} http://localhost/login   (HTTP -> HTTPS redirect)
+308 -> https://localhost/login
+$ docker inspect restart policy / log options (api)
+unless-stopped json-file map[max-file:5 max-size:20m]
+worker memory limit bytes: 4294967296
+
+# Privacy check: container logs of the running stack (140 lines, containers recreated after the backup/quiesce step) searched for 7 four-word Greek phrases from the acceptance documents: 0 matches

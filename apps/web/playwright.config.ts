@@ -19,7 +19,9 @@ export default defineConfig({
     locale: "en-GB",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /(mobile|tablet)\.spec/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec/ },
+    // iPad Mini viewport and touch, rendered with Chromium (the only browser installed here)
+    { name: "tablet", use: { ...devices["iPad Mini"], browserName: "chromium" }, testMatch: /tablet\.spec/ },
   ],
 });

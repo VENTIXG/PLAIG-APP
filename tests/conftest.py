@@ -31,6 +31,11 @@ os.environ.update({
     "AG_ARGON2_PARALLELISM": "1",
     "AG_EXTRACTION_WALL_SECONDS": "120",
     "AG_LOG_LEVEL": "INFO",
+    "AG_ALLOW_TEST_FIXTURE_MODELS": "true",
+    # rate limits are exercised by test_rate_limits.py; disabled elsewhere (shared users within a minute)
+    "AG_API_RATE_LIMIT_WRITE_PER_MINUTE": "0",
+    "AG_API_RATE_LIMIT_SEARCH_PER_MINUTE": "0",
+    "AG_API_RATE_LIMIT_EXPORT_PER_MINUTE": "0",
 })
 
 from tests.fixtures import builders  # noqa: E402

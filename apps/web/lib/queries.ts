@@ -105,6 +105,19 @@ export function useHealth() {
   return useQuery({ queryKey: ["health"], queryFn: () => api<HealthOut>("/system/health").catch(() => ({ status: "degraded", components: {} }) as HealthOut) });
 }
 
+export type OperationsOut = {
+  readiness: { ready: boolean; components: Record<string, string> };
+  queue: { name: string; depth: number | null };
+  workers: { responding: number | null };
+  jobs: { running_with_stale_heartbeat: number; queued_older_than_requeue_window: number };
+  processing_last_24h: Record<string, { finished: number; failed: number; duration_s_p50: number | null; duration_s_p95: number | null }>;
+  storage: { free_bytes: number | null; total_bytes: number | null };
+};
+
+export function useOperations(enabled: boolean) {
+  return useQuery({ queryKey: ["operations"], queryFn: () => api<OperationsOut>("/system/operations"), enabled });
+}
+
 export function useModels() {
   return useQuery({ queryKey: ["models"], queryFn: () => api<ModelOut[]>("/models") });
 }

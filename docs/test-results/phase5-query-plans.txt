@@ -1,0 +1,119 @@
+# Phase 5 query plans on the benchmark database (400 sources, 1.0M words, 399,949 fingerprints)
+# candidate-retrieval index query (5000 probe hashes, half present):
+VACUUM
+SELECT 5000
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using ix_source_fingerprints_lookup on source_fingerprints  (cost=104.74..168.52 rows=10 width=24) (actual time=1.180..10.549 rows=2500 loops=1)
+   Index Cond: ((config_id = 1) AND (hash = ANY ($0)) AND (repository_id = ANY ('{ca4433aa-f5f0-4765-8b1a-58ca2d151f8b}'::uuid[])))
+   Buffers: shared hit=17503, local hit=32
+   InitPlan 1 (returns $0)
+     ->  Seq Scan on probe  (cost=0.00..104.32 rows=7232 width=8) (actual time=0.008..0.324 rows=5000 loops=1)
+           Buffers: local hit=32
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 0.146 ms
+ Execution Time: 10.651 ms
+(10 rows)
+
+
+# service-level statements (scripts captured with SQLAlchemy events):
+== list_documents: 6.2 ms, 2 statements
+   slowest 1.2 ms
+    Aggregate  (cost=41.34..41.35 rows=1 width=8) (actual time=0.121..0.121 rows=1 loops=1)
+      Buffers: shared hit=21
+      ->  Seq Scan on documents  (cost=11.29..41.33 rows=2 width=0) (actual time=0.110..0.117 rows=34 loops=1)
+            Filter: ((institution_id = '4e0b14b7-affd-4876-bbf8-e20145110678'::uuid) AND ((purpose)::text = 'submission'::text) AND ((institution_id = '4e0b14b7-affd-4876-bbf8-e20145110678'::uuid) OR (owner_user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid) OR (hashed SubPlan 1)))
+            Rows Removed by Filter: 400
+            Buffers: shared hit=21
+            SubPlan 1
+              ->  Bitmap Heap Scan on classroom_members  (cost=4.17..11.28 rows=3 width=16) (never executed)
+                    Recheck Cond: (user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid)
+                    ->  Bitmap Index Scan on ix_classroom_members_user_id  (cost=0.00..4.17 rows=3 width=0) (never executed)
+                          Index Cond: (user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid)
+    Planning Time: 0.073 ms
+    Execution Time: 0.164 ms
+== search_sources: 44.6 ms, 23 statements
+   slowest 4.6 ms
+    Aggregate  (cost=100.43..100.44 rows=1 width=8) (actual time=1.165..1.167 rows=1 loops=1)
+      Buffers: shared hit=586
+      ->  Nested Loop  (cost=91.60..100.43 rows=1 width=0) (actual time=0.107..1.157 rows=63 loops=1)
+            Buffers: shared hit=586
+            ->  Bitmap Heap Scan on source_versions sv  (cost=91.33..96.12 rows=1 width=16) (actual time=0.102..1.104 rows=63 loops=1)
+                  Recheck Cond: ((search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, 'analysis document report'::text)) OR (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, 'analysis document report'::text)) OR (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, 'analysis document report'::text)))
+                  Filter: ((repository_id = ANY ('{ca4433aa-f5f0-4765-8b1a-58ca2d151f8b}'::uuid[])) AND ((indexing_status)::text = 'indexed'::text) AND ((((search_config)::text = 'greek'::text) AND (search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, 'analysis document report'::text))) OR (((search_config)::text = 'english'::text) AND (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, 'analysis document report'::text))) OR (((search_config)::text = 'simple'::text) AND (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, 'analysis document report'::text)))))
+                  Heap Blocks: exact=20
+                  Buffers: shared hit=459
+                  ->  BitmapOr  (cost=91.33..91.33 rows=1 width=0) (actual time=0.069..0.070 rows=0 loops=1)
+                        Buffers: shared hit=21
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..30.44 rows=1 width=0) (actual time=0.041..0.041 rows=63 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, 'analysis document report'::text))
+                              Buffers: shared hit=7
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..30.44 rows=1 width=0) (actual time=0.007..0.007 rows=0 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, 'analysis document report'::text))
+                              Buffers: shared hit=7
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..30.44 rows=1 width=0) (actual time=0.020..0.020 rows=63 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, 'analysis document report'::text))
+                              Buffers: shared hit=7
+            ->  Index Only Scan using pk_sources on sources s  (cost=0.27..4.29 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=63)
+                  Index Cond: (id = sv.source_id)
+                  Heap Fetches: 0
+                  Buffers: shared hit=127
+    Planning:
+      Buffers: shared hit=15
+    Planning Time: 0.332 ms
+    Execution Time: 1.202 ms
+== search_sources_el: 12.9 ms, 3 statements
+   slowest 5.6 ms
+    Aggregate  (cost=74.37..74.38 rows=1 width=8) (actual time=3.877..3.878 rows=1 loops=1)
+      Buffers: shared hit=3399
+      ->  Nested Loop  (cost=65.54..74.37 rows=1 width=0) (actual time=3.873..3.875 rows=0 loops=1)
+            Buffers: shared hit=3399
+            ->  Bitmap Heap Scan on source_versions sv  (cost=65.27..70.06 rows=1 width=16) (actual time=3.872..3.874 rows=0 loops=1)
+                  Recheck Cond: ((search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, '"similarity report"'::text)) OR (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, '"similarity report"'::text)) OR (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, '"similarity report"'::text)))
+                  Rows Removed by Index Recheck: 168
+                  Filter: ((repository_id = ANY ('{ca4433aa-f5f0-4765-8b1a-58ca2d151f8b}'::uuid[])) AND ((indexing_status)::text = 'indexed'::text) AND ((((search_config)::text = 'greek'::text) AND (search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, '"similarity report"'::text))) OR (((search_config)::text = 'english'::text) AND (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, '"similarity report"'::text))) OR (((search_config)::text = 'simple'::text) AND (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, '"similarity report"'::text)))))
+                  Heap Blocks: exact=24
+                  Buffers: shared hit=3399
+                  ->  BitmapOr  (cost=65.27..65.27 rows=1 width=0) (actual time=0.061..0.062 rows=0 loops=1)
+                        Buffers: shared hit=15
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..21.76 rows=1 width=0) (actual time=0.028..0.028 rows=111 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('greek'::cstring)::regconfig, '"similarity report"'::text))
+                              Buffers: shared hit=5
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..21.76 rows=1 width=0) (actual time=0.018..0.018 rows=127 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('english'::cstring)::regconfig, '"similarity report"'::text))
+                              Buffers: shared hit=5
+                        ->  Bitmap Index Scan on ix_source_versions_search_vector  (cost=0.00..21.76 rows=1 width=0) (actual time=0.015..0.016 rows=111 loops=1)
+                              Index Cond: (search_vector @@ websearch_to_tsquery(('simple'::cstring)::regconfig, '"similarity report"'::text))
+                              Buffers: shared hit=5
+            ->  Index Only Scan using pk_sources on sources s  (cost=0.27..4.29 rows=1 width=16) (never executed)
+                  Index Cond: (id = sv.source_id)
+                  Heap Fetches: 0
+    Planning:
+      Buffers: shared hit=15
+    Planning Time: 0.288 ms
+    Execution Time: 3.920 ms
+== overview: 185.2 ms, 23 statements
+   slowest 1.4 ms
+    Aggregate  (cost=31.28..31.29 rows=1 width=8) (actual time=0.003..0.004 rows=1 loops=1)
+      ->  Nested Loop Semi Join  (cost=11.84..31.28 rows=1 width=0) (actual time=0.001..0.002 rows=0 loops=1)
+            ->  Seq Scan on ai_writing_results  (cost=0.00..11.12 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=1)
+                  Filter: ((status)::text = 'available'::text)
+            ->  Nested Loop  (cost=11.84..20.14 rows=1 width=16) (never executed)
+                  ->  Index Scan using pk_document_versions on document_versions  (cost=0.27..8.29 rows=1 width=32) (never executed)
+                        Index Cond: (id = ai_writing_results.document_version_id)
+                  ->  Memoize  (cost=11.57..11.84 rows=1 width=16) (never executed)
+                        Cache Key: document_versions.document_id
+                        Cache Mode: logical
+                        ->  Index Scan using pk_documents on documents  (cost=11.56..11.83 rows=1 width=16) (never executed)
+                              Index Cond: (id = document_versions.document_id)
+                              Filter: ((institution_id = '4e0b14b7-affd-4876-bbf8-e20145110678'::uuid) AND ((purpose)::text = 'submission'::text) AND ((institution_id = '4e0b14b7-affd-4876-bbf8-e20145110678'::uuid) OR (owner_user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid) OR (hashed SubPlan 1)))
+                              SubPlan 1
+                                ->  Bitmap Heap Scan on classroom_members  (cost=4.17..11.28 rows=3 width=16) (never executed)
+                                      Recheck Cond: (user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid)
+                                      ->  Bitmap Index Scan on ix_classroom_members_user_id  (cost=0.00..4.17 rows=3 width=0) (never executed)
+                                            Index Cond: (user_id = 'd4c69a9e-4b90-4c7f-9bad-75d73df6f0ab'::uuid)
+    Planning:
+      Buffers: shared hit=17
+    Planning Time: 0.262 ms
+    Execution Time: 0.041 ms

@@ -510,6 +510,9 @@ def create_revision(db: Session, p: Principal | None, run_id: uuid.UUID, filters
         raise ValidationFailed(str(exc), code="INVALID_FILTERS") from None
     bib = [tuple(x) for x in (run.stats or {}).get("bibliography_token_intervals", [])]
     report = compute_report(run.document_word_count or 0, evidence_of(db, run), cfg, bibliography=bib)
+    # Serialise revision numbering per run: concurrent exclusion changes on the same report used to race
+    # for the same number and fail on uq_report_revision (Phase 5 reliability test).
+    db.execute(select(SimilarityRun.id).where(SimilarityRun.id == run.id).with_for_update())
     n = (db.scalar(select(func.max(SimilarityReportRevision.revision)).where(
         SimilarityReportRevision.run_id == run.id)) or 0) + 1
     rev = SimilarityReportRevision(run_id=run.id, revision=n, reason=reason, filters=cfg.to_dict(), result=report,

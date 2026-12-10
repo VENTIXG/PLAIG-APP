@@ -51,6 +51,11 @@ _OPENERS = "\"'“‘«([{‹¿¡"
 _ABBREV_TOKEN_RE = regex.compile(r"([\p{L}\p{M}]+(?:\.[\p{L}\p{M}]+)*)$")
 _PREV_WORD_RE = regex.compile(r"([\p{L}\p{M}]+)\W*$")
 _BLANK_LINE_RE = regex.compile(r"\n[ \t\r\f\v]*\n")
+# The two look-behind searches above are anchored at the punctuation mark but scan forward from their
+# start position, so searching from 0 made segmentation quadratic (Phase 5 benchmark: 26 500 words took
+# 105 s). They only need the token just before the mark, so they search a bounded window. Tokens longer
+# than the window are never abbreviations; a non-word run longer than it only affects the Greek ';' test.
+_LOOKBACK = 256
 
 
 @dataclass(frozen=True)
@@ -90,11 +95,11 @@ def _is_boundary(text: str, i: int) -> tuple[bool, int]:
     at_end = nxt >= n
 
     if ch == ";":
-        m = _PREV_WORD_RE.search(text, 0, i)
+        m = _PREV_WORD_RE.search(text, max(0, i - _LOOKBACK), i)
         if not m or not _GREEK_RE.search(m.group(1)):
             return False, j
     if ch == ".":
-        m = _ABBREV_TOKEN_RE.search(text, 0, i)
+        m = _ABBREV_TOKEN_RE.search(text, max(0, i - _LOOKBACK), i)
         if m:
             token = unicodedata.normalize("NFC", m.group(1)).casefold()
             if token in _ALL_NON_TERMINAL:

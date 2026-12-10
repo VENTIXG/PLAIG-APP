@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from ag_core import ratelimit
 from ag_core.authz import Principal
 from ag_core.config import get_settings
 from ag_core.db import SessionLocal
@@ -37,4 +38,5 @@ def current_principal(request: Request, db: Session = Depends(get_db)) -> Princi
     if request.method not in SAFE_METHODS:
         auth_service.verify_csrf(db, principal, request.headers.get("x-csrf-token"))
     request.state.principal_id = str(principal.id)
+    ratelimit.hit(str(principal.id), request.method, request.url.path)
     return principal

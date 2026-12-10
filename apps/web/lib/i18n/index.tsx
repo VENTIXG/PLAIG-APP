@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { el } from "./el";
 import { type Dict, en } from "./en";
+import { formatPercent, formatShare } from "../format";
 
 export type Lang = "en" | "el";
 export const LANGS: Lang[] = ["en", "el"];
@@ -45,15 +46,9 @@ export function useFormat() {
     () => ({
       int: (n: number | null | undefined) => (n == null ? "—" : new Intl.NumberFormat(locale).format(n)),
       /** p is already a percentage (0–100) as stored by the server. */
-      pct: (p: number | null | undefined, digits = 1) =>
-        p == null || !Number.isFinite(p)
-          ? "—"
-          : `${new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(p)}%`,
+      pct: (p: number | null | undefined, digits = 1) => formatPercent(p, locale, digits),
       /** share is a fraction 0–1 as stored by the server. */
-      share: (s: number | null | undefined, digits = 0) =>
-        s == null || !Number.isFinite(s)
-          ? "—"
-          : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: digits }).format(s),
+      share: (s: number | null | undefined, digits = 0) => formatShare(s, locale, digits),
       date: (iso: string | null | undefined) => {
         if (!iso) return "—";
         const d = new Date(iso);

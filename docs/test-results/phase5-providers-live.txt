@@ -1,0 +1,23 @@
+# Phase 5 live provider validation (adapters in services/similarity/ag_similarity/providers.py)
+# No contact address, no API key, no document text sent: only the fixed queries below.
+openalex | 'winnowing local algorithms for document fingerprinting' | 3 records in 0.53s | with title 3 | with DOI 2
+    - 'Winnowing: local algorithms for document fingerprinting' | doi=10.1145/872757.872770 | year=2003
+    - 'Evaluation of Fingerprint Selection Algorithms for Local Text Reuse Detection' | doi=10.2478/acss-2020-0002 | year=2020
+    - 'Plagiarism detection using Manber and Winnowing Algorithm' | doi=None | year=2020
+openalex | 'λογοκλοπή ακαδημαϊκή δεοντολογία' | 3 records in 0.30s | with title 3 | with DOI 3
+    - 'Η ΛΟΓΟΚΛΟΠΗ ΣΤΙΣ ΓΡΑΠΤΕΣ ΡΓΑΣΙΕΣ ΣΤΟ EΛΛΗΝΙΚΟ ΑΝΟΙΚΤΟ ΠΑΝΕΠΙΣΤΗΜΟ' | doi=10.12681/icodl.2313 | year=2020
+    - 'Απόψεις Φοιτητών του Πανεπιστημίου Πατρών για τις Πρακτικές, τα Οφέλη και τις Προκλήσεις κ' | doi=10.12681/cetpe.9495 | year=2026
+    - 'H έννοια της λογοκλοπής στην εξAE και η αξιοποίησή της στην ενίσχυση των μεταγνωστικών δεξ' | doi=10.12681/icodl.5672 | year=2024
+crossref | 'winnowing local algorithms for document fingerprinting' | 3 records in 0.22s | with title 3 | with DOI 3
+    - 'Winnowing' | doi=10.1145/872757.872770 | year=2003
+    - 'Winnowing vs Extended-Winnowing: A Comparative Analysis of Plagiarism Detection Algorithms' | doi=10.36548/jtcsst.2023.3.001 | year=2023
+    - 'Long Length Document Classification by Local Convolutional Feature Aggregation' | doi=10.3390/a11080109 | year=2018
+crossref | 'λογοκλοπή ακαδημαϊκή δεοντολογία' | 3 records in 0.13s | with title 3 | with DOI 3
+    - 'Κοινοβουλευτική δεοντολογία' | doi=10.12681/eadd/58736 | year=None
+    - 'Ακαδημαϊκή αναβλητικότητα προπτυχιακών φοιτητών: η σχέση της με τη συναισθηματική νοημοσύν' | doi=10.12681/hjre.29128 | year=2022
+    - 'Συναισθηματική Νοημοσύνη, Ακαδημαϊκή εξουθένωση και Ακαδημαϊκή δέσμευση σε φοιτητές & φοιτ' | doi=10.12681/edro.36711 | year=2024
+
+# The first live run (same queries) returned a Crossref title containing the HTML entity "&amp;"
+# ("Συναισθηματική Νοημοσύνη, Ακαδημαϊκή εξουθένωση και Ακαδημαϊκή δέσμευση σε φοιτητές &amp; ...").
+# Fixed in Phase 5: provider titles are converted to plain text (clean_title), regression test
+# tests/unit/test_integrity_and_providers.py::test_provider_titles_are_plain_text. This output is the re-run.

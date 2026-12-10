@@ -232,6 +232,18 @@ def test_parse_crossref_recorded_response_never_claims_fulltext():
     assert all(r.fulltext_status == "metadata_only" and r.fulltext_url is None for r in recs)
 
 
+def test_provider_titles_are_plain_text():
+    # Phase 5: a live Crossref response returned "&amp;" inside a Greek title; JATS tags also occur.
+    payload = {"message": {"items": [
+        {"DOI": "10.0/x", "title": ["Συναισθηματική Νοημοσύνη &amp; δέσμευση"]},
+        {"DOI": "10.0/y", "title": ["Effects of <i>in vitro</i> CO<sub>2</sub>\n  levels"]},
+    ]}}
+    titles = [r.title for r in parse_crossref(payload)]
+    assert titles == ["Συναισθηματική Νοημοσύνη & δέσμευση", "Effects of in vitro CO2 levels"]
+    oa = parse_openalex({"results": [{"id": "W1", "title": "A &lt;b&gt; <i>test</i>"}]})
+    assert oa[0].title == "A <b> test"
+
+
 def test_disabled_providers_and_unavailable_engines_report_status():
     with pytest.raises(ProviderError) as e:
         OpenAlexProvider(enabled=False).search("x")
