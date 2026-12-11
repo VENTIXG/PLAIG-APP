@@ -196,7 +196,7 @@ jobs:
         run: scripts/ci/step.sh "Playwright" scripts/e2e.sh
       - name: Keep the Playwright results and server logs of a failed run (synthetic test data only)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-results
           path: |
@@ -248,7 +248,7 @@ jobs:
         run: scripts/ci/step.sh "Docker acceptance" scripts/docker_acceptance.sh "$RUNNER_TEMP/docker-acceptance"
       - name: Keep the acceptance results and service logs of a failed run (synthetic test data only)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-acceptance
           path: ${{ runner.temp }}/docker-acceptance
@@ -358,7 +358,7 @@ jobs:
           Start-Sleep -Seconds 5
           if (Test-Path $env:AG_DESKTOP_EXE) { throw "still installed after uninstall" }
       - name: Keep the installer (test build of this commit, unsigned)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: academicguard-windows
           path: |
@@ -368,7 +368,7 @@ jobs:
           retention-days: 14
       - name: Keep the logs of a failed run (synthetic test data only)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-desktop-logs
           path: |
