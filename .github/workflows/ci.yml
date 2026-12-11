@@ -242,6 +242,11 @@ jobs:
       - name: Throw-away settings for this job
         run: |
           python3 -c "import secrets; print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(24)); print('AG_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
+      - name: Pull the PostgreSQL and Valkey images (a Docker Hub timeout is retried instead of failing the test)
+        run: |
+          for image in pgvector/pgvector:pg16 valkey/valkey:8-alpine; do
+            scripts/ci/retry.sh 3 20 docker pull "$image"
+          done
       - name: Acceptance test (scripts/docker_acceptance.sh)
         env:
           AG_REQUIRE_OCR: "1"   # this image is built with OCR: a scanned Greek and English page must be read
