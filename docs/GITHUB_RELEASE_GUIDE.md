@@ -8,7 +8,7 @@ command is copied from the files in `.github/` and `scripts/`.
 
 | Workflow | When | What it does |
 |---|---|---|
-| **CI** (`.github/workflows/ci.yml`) | every push to any branch, every pull request, manually ("Run workflow"), and as the first stage of every release | five jobs, listed below. A red job blocks the release. |
+| **CI** (`.github/workflows/ci.yml`) | every push to any branch, every pull request, manually ("Run workflow"), and as the first stage of every release | six jobs, listed below. A red job blocks the release. |
 | **Release** (`.github/workflows/release.yml`) | when a tag `v<version>` is pushed (for example `v0.9.0`) | runs the whole CI again, checks the version, builds and acceptance-tests the container images, publishes them, and creates a **draft** GitHub release |
 | **Dependabot** (`.github/dependabot.yml`) | weekly | opens pull requests that update the locked Python and npm packages, the Docker base images and the GitHub Actions; each pull request runs the full CI; nothing is merged automatically. New major versions of Python, Node.js, `@types/node` and TypeScript are not proposed (see below) |
 
@@ -20,6 +20,7 @@ CI jobs (nothing is mocked; the passwords in the workflow belong to throw-away s
 | Web | `npm ci`, `npm run typecheck`, Vitest, `next build`, `npm audit --omit=dev --audit-level=high` |
 | End-to-end | the web API types match the backend (`npm run gen:api` leaves no difference), then `scripts/e2e.sh`: the Playwright suite in Chromium (desktop, phone and tablet viewports) against the real API, worker, database and built web app |
 | Docker | the release files can be built (`scripts/release.py assets`), both Compose profiles and the Caddyfile are valid, the production images build (with OCR), the backend image reads a scanned Greek and English page with OCR (`AG_REQUIRE_OCR=1`), and `scripts/docker_acceptance.sh` runs the 24-step acceptance test through the web origin |
+| Windows | on GitHub's Windows runner: the Python unit tests (the Windows extraction sandbox with Job Objects, and OCR), the desktop unit tests, the runtime bundle (Python, backend, PostgreSQL 17, Tesseract, web), the NSIS installer, a silent install, the Playwright end-to-end test of the **installed** app in one-PC mode, and a silent uninstall. The installer, `latest.yml` and `runtime.json` are kept as the artifact `academicguard-windows` for 14 days; the release workflow attaches the installer of the tagged commit |
 | Security | `gitleaks` scans the **whole git history** for committed credentials (`.gitleaks.toml`). Findings reviewed as not secrets are listed by fingerprint in `.gitleaksignore`. On a finding, the log shows where it is, never the value |
 
 When a step fails, `scripts/ci/step.sh` repeats the last 60 lines of its output as an error annotation on the
@@ -30,7 +31,7 @@ package mirror fails (`scripts/ci/retry.sh`); this was added after a runner's ap
 are never repeated: a failing test fails the run. Failed E2E and Docker runs also
 keep their logs as a downloadable artifact for 7 days (synthetic test data only).
 
-**Dependabot pull requests.** Treat each one as an ordinary change: merge it only when all five CI checks are
+**Dependabot pull requests.** Treat each one as an ordinary change: merge it only when all six CI checks are
 green, after reading the updated package's release notes. A new major version of a GitHub Action can change how
 it behaves. The CI run on the pull request shows whether the CI workflow still works; the release workflow runs
 only for a tag, so the next release is the first to use the new version there. A pull request is tested
@@ -57,8 +58,8 @@ These cannot be set from the repository files. All are free for public repositor
    contents*: each workflow asks for the extra permissions it needs (`packages: write` and `contents: write`
    only in the release jobs).
 3. **Settings > Rules > Rulesets** (or Branches > branch protection) for the default branch: require a pull
-   request and the five CI status checks before merging (their names start with *Python ·*, *Web ·*,
-   *End-to-end ·*, *Docker ·* and *Security ·*).
+   request and the six CI status checks before merging (their names start with *Python ·*, *Web ·*,
+   *End-to-end ·*, *Docker ·*, *Security ·* and *Windows ·*).
 4. **Settings > Code security**: enable Dependabot alerts and Dependabot security updates, secret scanning and
    push protection, and **private vulnerability reporting** (`.github/SECURITY.md` sends reporters there).
    Optionally enable CodeQL "Default setup" for Python and JavaScript/TypeScript.

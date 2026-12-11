@@ -69,10 +69,12 @@ Test counts grew from 393 Python, 43 web unit and 33 E2E tests (Phase 5) to 412,
 | Test | Command | Result | Raw output |
 |---|---|---|---|
 | Python suite after the Windows work (job queue in PostgreSQL, Windows sandbox, storage keys, OCR environment) | `.venv/bin/ruff check . && .venv/bin/pytest -q -p no:cacheprovider` | 423 passed, 5 skipped (the Windows-only tests of `test_winjob.py`) | `v0.9.0-windows-work-pytest.txt` |
-| Desktop app unit tests | `cd desktop && npm test` | 9 passed | `v0.9.0-desktop-e2e-linux.txt` |
+| Desktop app unit tests | `cd desktop && npm test` | 9 passed (10 after the PostgreSQL version check was added) | `v0.9.0-desktop-e2e-linux.txt` |
 | Desktop app end to end, one-PC mode (real Electron, bundled Python, PostgreSQL, worker, OCR, web) | `playwright test --config e2e/playwright.config.mjs` under Xvfb, as a non-root user | 3 passed: setup screen; first start in 5 s, first administrator, Greek sign-in, Secure/HttpOnly cookies, health ok with the PostgreSQL queue, scanned Greek and English page read by OCR (`OCR_APPLIED`), backup, clean exit; second start in 4 s with the data kept. On Linux, not Windows | `v0.9.0-desktop-e2e-linux.txt` |
 | Desktop app npm audit | `npm audit --omit=dev`; `npm audit` | shipped dependencies: 0 vulnerabilities; build tools (electron-builder chain): 11 moderate, 1 high, no fix except a downgrade | `v0.9.0-desktop-npm-audit.txt` |
-| Windows build, install and end-to-end run | CI job *Windows* | see docs/FINAL_PROJECT_STATUS.md §8 | `v0.9.0-ci-github.txt` |
+| Python unit tests on Windows (Job Object sandbox, OCR) | CI job *Windows*, commit `7b6ba2e` | 240 passed, 1 skipped (`test_sandbox_memory_limit`, POSIX only) | `v0.9.0-windows-ci.txt` |
+| Windows installer, silent install, end to end on the installed app, uninstall | CI job *Windows*, commit `7b6ba2e` | installer built (unsigned, 264,958,451 bytes); 3 passed: setup screen; first start in 8 s, first administrator, Greek sign-in, Secure/HttpOnly cookies, health ok, scanned Greek and English page read by OCR (`OCR_APPLIED`, 28 words), backup, clean exit; second start in 6 s with the data kept; secrets encrypted with DPAPI; uninstalled | `v0.9.0-windows-ci.txt` |
+| Desktop app end to end on Linux after the Windows fixes (OCR command, PostgreSQL start, bytecode) | as above, under Xvfb as a non-root user | 3 passed; first start 5 s, second 4 s; OCR read Greek and English | `v0.9.0-desktop-e2e-linux.txt` (second run) |
 
 ## Phase 5 final record (2026-12-10)
 

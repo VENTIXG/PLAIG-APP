@@ -42,7 +42,8 @@ step for the owner (§7).
 | Dependencies | No known vulnerabilities in the 86 locked Python packages or the npm tree | `v0.9.0-dependency-audit.txt`; CI jobs *Python* and *Web* (§8) |
 | Dependencies | Dependabot proposes weekly updates; new major versions of Python, Node.js, `@types/node` and TypeScript are excluded | after the rule was added, Dependabot closed its four pull requests for such versions itself (§8) |
 | Security | No credentials in the git history: gitleaks v8.28.0 over the whole history finds nothing. Three reviewed findings that are not secrets are ignored by fingerprint | CI job *Security* (§8); `v0.9.0-secret-scan.txt` |
-| Continuous integration | The five CI jobs run on GitHub on every push and pull request, and all five pass | §8 |
+| Continuous integration | The six CI jobs run on GitHub on every push and pull request, and all six pass | §8 |
+| Windows app (`desktop/`, docs/WINDOWS_APP.md) | On GitHub's Windows runner, on every push: the installer is built, installed silently for the current user, and the installed app is tested end to end in one-PC mode (setup screen, first administrator with a chosen password, Greek sign-in, Secure and HttpOnly cookies, health with the job queue in PostgreSQL, a scanned Greek and English page read by OCR, backup from the menu, clean exit, second start with the data kept, secrets encrypted with DPAPI), then uninstalled. Start in 8 s (first) and 6 s (later). The Windows extraction sandbox (Job Objects, with OCR) passes its unit tests there | CI job *Windows* (§8); `v0.9.0-windows-ci.txt`; on Linux `v0.9.0-desktop-e2e-linux.txt` |
 
 ## 2. Implemented, not fully verified
 
@@ -54,7 +55,7 @@ step for the owner (§7).
 | Installing the web app on devices | Chromium's own installability check passes | Not installed on Windows, macOS, Android, iPhone or iPad devices; Firefox and Safari not tested (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
 | Accessibility conformance | automated axe-core rules: no violations | No manual audit and no screen-reader testing |
 | Release files (source archive, SBOMs, `SHA256SUMS`) | built and checked with `sha256sum -c` | They are attached to a release only by the release workflow |
-| Windows app (`desktop/`, docs/WINDOWS_APP.md) | The whole one-PC flow, end to end, with the real Electron app: first start, first administrator with a chosen password, sign-in, Secure and HttpOnly cookies on `127.0.0.1`, health with the job queue in PostgreSQL, a scanned Greek and English page read by OCR in the worker, backup from the menu, clean exit, second start with the data kept. This ran on **Linux** (`v0.9.0-desktop-e2e-linux.txt`), with the bundled Python and the system's PostgreSQL and Tesseract. Desktop unit tests: 9 passed | Building, installing and running the app **on Windows**, and the Windows extraction sandbox (Job Objects), run only in the CI job *Windows* (§8). Not tested: opening a real remote server from the app; an update from one released version to the next |
+| Windows app on real PCs | Built, installed and tested end to end on GitHub's Windows Server 2025 runner (§1, §8) | Not tried on a teacher's Windows 10 or 11 PC; SmartScreen's warning for the unsigned installer is not shown on the runner. Not tested: opening a real remote server from the app; an update from one released version to the next (no release exists yet) |
 
 ## 3. Partial
 
@@ -189,4 +190,19 @@ API reports them. The raw record, with times and the annotations of each job, is
   failed before any test ran, because the runner's apt source `packages.microsoft.com` answered 403. The other
   run of the same commit passed. Steps that only download packages are now retried up to three times
   (`scripts/ci/retry.sh`); tests are never retried.
+* **Windows job (added with the Windows app).** It first ran on `584eb00`. It passed from `d3d5f37` on; the
+  failures before that, and what each one found, are listed per commit in `v0.9.0-windows-ci.txt`:
+  - fixture fonts at a Linux path; `unzip` missing in Git Bash; the installer icon not committed;
+  - OCR found no words on Windows, with or without the Job Object: Tesseract could not open its `tsv` config
+    file, which a bundled language folder does not have, and printed plain text. TSV is now requested with
+    `-c tessedit_create_tsv=1`, and a unit test runs OCR with a language folder without `configs`;
+  - the app took 187–198 s to start: `pg_ctl start` returned only when its 180 s timeout ended, because the
+    server inherits its output pipes. Its output now goes to a file. Start: 8 s first, 6 s later (`7b6ba2e`).
+
+  On `7b6ba2e` all six jobs passed: Windows unit tests 240 passed, 1 skipped; desktop unit tests 10 passed;
+  installer 264,958,451 bytes (unsigned); end to end on the installed app 3 passed.
+* **Docker Hub outages.** On `fcd49a3` (Docker job) and `82fd9ec` (Python and End-to-end jobs) Docker Hub answered
+  with timeouts and HTTP 500. The service containers of the Python and End-to-end jobs now come from the Docker
+  Official Image mirror on Amazon ECR Public (`postgres:16`) and the Valkey project's GitHub registry; the
+  Docker job pulls the Compose images with retries first.
 * **Not run yet:** the release workflow. It runs only when the owner pushes a version tag (§2).

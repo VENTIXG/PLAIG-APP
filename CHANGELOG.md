@@ -4,7 +4,7 @@ All notable changes to AcademicGuard AI. The format follows [Keep a Changelog](h
 and the project uses [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are releases for pilot
 deployments: interfaces may still change between minor versions (see docs/GITHUB_RELEASE_GUIDE.md).
 
-## [0.9.0] - unreleased
+## [0.9.0] - 2026-12-11
 
 First versioned release. It contains the five development phases (document management, similarity against
 the installation's own repositories, the AI-writing engine without a validated model, the teacher interface,

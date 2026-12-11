@@ -1,0 +1,75 @@
+Windows app on GitHub's Windows runner (CI job "Windows", runs-on windows-2025), 2026-12-11
+================================================================================================
+
+Source: GitHub's checks API for each commit (gh api repos/VENTIXG/PLAIG-APP/commits/<sha>/check-runs) and the
+job logs (gh api repos/VENTIXG/PLAIG-APP/actions/jobs/<id>/logs). Nothing here was run in the development sandbox.
+
+The job: Python unit tests on Windows (extraction sandbox with Job Objects, OCR) -> Tesseract and pinned language
+data -> web build -> desktop unit tests -> runtime bundle -> NSIS installer -> silent install for the current user
+-> Playwright end-to-end test of the INSTALLED app (one-PC mode) -> silent uninstall -> installer kept as an artifact.
+
+Results per commit (Python / Web / End-to-end / Docker / Security / Windows)
+-----------------------------------------------------------------------------
+584eb00  pass / pass / pass / pass / pass / FAIL  fixtures read DejaVu from a Linux path; the Job Object memory
+                                                  test allocated 512 MB at once (refused before the limit)
+e536ad1  pass / pass / pass / pass / pass / FAIL  Git Bash on the runner has no unzip (font archive)
+fcd49a3  pass / pass / pass / FAIL / pass / FAIL  Docker: Docker Hub timeout pulling valkey. Windows: the
+                                                  installer icon was not committed (root .gitignore "build/")
+7ec00d4, c816b4f  no result: superseded by a later push before their run started
+5c15d5c  pass / pass / pass / pass / pass / FAIL  first build, install and app start on Windows; the scanned
+                                                  page ended as NO_EXTRACTABLE_TEXT
+82fd9ec  FAIL / pass / FAIL / pass / pass / FAIL  Python, End-to-end: Docker Hub HTTP 500 and token timeouts
+                                                  pulling the service containers. Windows: the OCR unit tests,
+                                                  now run there, failed with and without the Job Object
+48bda17  pass / pass / pass / pass / pass / FAIL  diagnostic test: Tesseract printed
+                                                  "read_params_file: Can't open tsv" and plain text: the bundled
+                                                  language folder has no tessdata/configs
+d3d5f37  pass / pass / pass / pass / pass / pass  OCR fix (-c tessedit_create_tsv=1). App start 198 s / 194 s
+4769cbf  pass / pass / pass / pass / pass / pass  precompiled bytecode; phase times logged: "Database ready
+                                                  (181.5 s after start)" while postgres.log shows the server
+                                                  ready in 0.04 s (pg_ctl's inherited output pipes)
+7b6ba2e  pass / pass / pass / pass / pass / pass  pg_ctl output to a file. App start 8 s / 6 s
+
+Run 48875864252, commit 7b6ba2e: all six jobs passed
+----------------------------------------------------
+Windows   21:07:12Z -> 21:16:01Z success
+Python    21:07:11Z -> 21:12:32Z success
+E2E       21:07:12Z -> 21:10:28Z success
+Docker    21:07:12Z -> 21:09:40Z success
+Web       21:07:11Z -> 21:07:45Z success
+Security  21:07:11Z -> 21:07:20Z success
+
+Windows unit tests:   240 passed, 1 skipped in 39.57s   (test_sandbox_memory_limit is the only unit test marked to skip on win32)
+Desktop unit tests:   10 passed
+Runtime bundle (runtime.json): python 3.12.13, academicguard 0.9.0, postgres (PostgreSQL) 17.12 (pgMajor 17),
+                      tesseract v5.5.3.20260724, web 0.9.0
+Installer:            release\AcademicGuard-Setup.exe, 264958451 bytes, NSIS x64, per-user, NOT code-signed
+Artifact:             academicguard-windows (exe, latest.yml, runtime.json), kept until 2026-12-25
+
+End to end on the installed app (Playwright + Electron, %LOCALAPPDATA%\Programs\AcademicGuard):
+  ok 1 first start: the setup screen offers the institution server or this PC only (927ms)
+  ok 2 the local server starts, the first administrator is created with a chosen password, sign-in works (16.4s)
+  ok 3 a second start opens the app directly and keeps the data (8.3s)
+  3 passed (26.5s)
+
+Report (::notice of the job), abridged:
+  firstStartSeconds 8, secondStartSeconds 6
+  signIn "ok (sign-in page in Greek)"
+  cookies ag_session secure=true httpOnly=true sameSite=lax; ag_csrf secure=true httpOnly=false sameSite=lax
+  health {"status": "ok", "components": {"database": "ok", "broker": "ok", "storage": "ok"}}
+  capabilities include "ocr: OCR_AVAILABLE", "ai_writing: AI_MODEL_UNAVAILABLE",
+                       "privacy: EXTERNAL_TRANSMISSION_DISABLED"
+  ocr {"jobStatus": "COMPLETED", "greekFound": true, "englishFound": true, "warnings": ["OCR_APPLIED"],
+       "wordCount": 28}
+  backup ["academicguard-manual-...dump"], cleanExit true, dataKept true, secretsEncrypted true (DPAPI)
+
+Start-up phases (logs/main.log of the installed app):
+  first start:  Database ready 2.5 s, Migrations done 4.1 s, Interrupted jobs checked 5.1 s, API ready 7.8 s,
+                Web interface ready 7.8 s
+  second start: Database ready 0.4 s, Migrations done 1.6 s, Interrupted jobs checked 2.9 s, API ready 5.6 s,
+                Web interface ready 5.6 s
+
+Silent uninstall: AcademicGuard.exe removed; the data folder is kept by design.
+
+Not covered by this job: SmartScreen (the runner does not show it), a real user's PC, an update from one released
+version to the next (no release exists yet), opening a real remote server from the app.
