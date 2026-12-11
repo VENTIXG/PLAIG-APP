@@ -33,6 +33,39 @@ function run(file, args, options = {}) {
   });
 }
 
+/**
+ * Run a program that starts a background server (pg_ctl start) and wait only for the program itself to exit.
+ * On Windows the server inherits pg_ctl's output handles: with pipes (execFile) Node would wait for them to close,
+ * that is until the server stops or the timeout ends (the start took 180 s). The output goes to a file instead.
+ */
+function runToFile(file, args, { env, outFile, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const fd = fs.openSync(outFile, 'w');
+    let child;
+    try {
+      child = spawn(file, args, { env, windowsHide: true, stdio: ['ignore', fd, fd] });
+    } finally {
+      fs.closeSync(fd);
+    }
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('exit', (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) return resolve();
+      const err = new Error(`${path.basename(file)} exited with ${code ?? signal}`);
+      try {
+        err.stderr = fs.readFileSync(outFile, 'utf8').slice(-2000);
+      } catch {
+        err.stderr = '';
+      }
+      reject(err);
+    });
+  });
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Kill a process and its children (uvicorn and celery start none in this mode, but be thorough). */
@@ -146,7 +179,8 @@ class LocalStack {
     this.pgPort = await freePort();
     const logFile = path.join(this.logDir, 'postgres.log');
     rotateLog(logFile);
-    await this.pgCtl(['start', '-w', '-t', '120', '-l', logFile, '-o', `-p ${this.pgPort}`], 180_000);
+    await runToFile(pgExe(this.rt.pgBin, 'pg_ctl'), ['-D', this.pgData, 'start', '-w', '-t', '120', '-l', logFile, '-o', `-p ${this.pgPort}`],
+      { env: this.pgEnv(), outFile: path.join(this.logDir, 'pg_ctl.log'), timeoutMs: 180_000 });
     this.log(`PostgreSQL running on 127.0.0.1:${this.pgPort}`);
     // the application database (created once; initdb makes only "postgres")
     const { stdout } = await run(pgExe(this.rt.pgBin, 'psql'), ['-d', 'postgres', '-tAc', "SELECT 1 FROM pg_database WHERE datname = 'academicguard'"],
