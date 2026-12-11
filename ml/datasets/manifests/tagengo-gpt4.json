@@ -1,0 +1,34 @@
+{
+  "id": "tagengo-gpt4",
+  "name": "lightblue tagengo-gpt4 (Greek and English files)",
+  "source": "https://huggingface.co/datasets/agentlans/lightblue-tagengo-gpt4",
+  "revision": "96ac6289d12ce0829545d062a96eea897063e653",
+  "files": [
+    {
+      "path": "Greek.jsonl.zst",
+      "local": "agentlans__lightblue-tagengo-gpt4/Greek.jsonl.zst",
+      "sha256": "9585f5f1c4d82e5408e4cfc7b0d61a08f7b4ac2d9d483cd2a6cb1200e8412232"
+    },
+    {
+      "path": "English.jsonl.zst",
+      "local": "agentlans__lightblue-tagengo-gpt4/English.jsonl.zst",
+      "sha256": "00896c1712b3305d498e2f4f59c4ae56a88c46e9ee591470d8e862d0cc5e4d4c"
+    }
+  ],
+  "license": "Apache-2.0 (dataset card).",
+  "permitted_use_assessment": "Evaluation and calibration.",
+  "languages": [
+    "el",
+    "en"
+  ],
+  "collection": "GPT-4 answers to real user prompts, per language.",
+  "categories": {
+    "ai_generated": "'output' (GPT-4 per the dataset)"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "Greek: HELD OUT; English: calibration source (criteria-aidetect-2).",
+  "known_limitations": [
+    "Chat-assistant register; 306 Greek rows."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

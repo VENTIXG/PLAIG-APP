@@ -1,0 +1,31 @@
+{
+  "id": "el-civics-qa",
+  "name": "Greek Civics QA (ILSP)",
+  "source": "https://huggingface.co/datasets/ilsp/greek_civics_qa",
+  "revision": "a04523a3c83153be07a8945bb1fb351cbbcef90b",
+  "files": [
+    {
+      "path": "data/default-00000-of-00001.parquet",
+      "local": "ilsp__greek_civics_qa/data/default-00000-of-00001.parquet",
+      "sha256": "1dfd51a412821b4946c2258733ec6b6f5fc40bf46988b9c74285234186823c89"
+    }
+  ],
+  "license": "CC-BY-NC-SA-4.0 (dataset card).",
+  "permitted_use_assessment": "Evaluation of a detector only (non-commercial research/evaluation); no redistribution of text.",
+  "languages": [
+    "el"
+  ],
+  "collection": "407 questions mined from two Greek secondary-school civics textbooks (ebooks.edu.gr) with the curated textbook answer, created in a 2023 ILSP internship; plus two ChatGPT answers to the same question (dated 2023-08 and 2023-10) with expert comments.",
+  "categories": {
+    "human": "'answer' (textbook text, curated)",
+    "ai_generated": "'chatGPT_answer_1', 'chatGPT_answer_2' (ChatGPT web, 2023; model version not stated)"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "HELD OUT (criteria-aidetect-2): test half only, final evaluation.",
+  "known_limitations": [
+    "Human side is textbook prose, not student writing.",
+    "Answers are short: many are below the 100-word window minimum.",
+    "Same-prompt pairs: the only Greek set where human and AI texts answer the same question."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

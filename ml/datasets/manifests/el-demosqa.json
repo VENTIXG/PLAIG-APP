@@ -1,0 +1,29 @@
+{
+  "id": "el-demosqa",
+  "name": "DemosQA (r/greece answers)",
+  "source": "https://huggingface.co/datasets/IMISLab/DemosQA",
+  "revision": "c06a8fe1f672eb57d011e52831586b2713ab956f",
+  "files": [
+    {
+      "path": "DemosQA.csv",
+      "local": "IMISLab__DemosQA/DemosQA.csv",
+      "sha256": "2b7b69a72748e678207cab6dec57c9f36e8bd349ad4f0c6a825bc726776419d9"
+    }
+  ],
+  "license": "Apache-2.0 (dataset card).",
+  "permitted_use_assessment": "Evaluation.",
+  "languages": [
+    "el"
+  ],
+  "collection": "600 questions from r/greece with four community answers each, posted in 2024.",
+  "categories": {
+    "human": "each of the four candidate answers"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "HELD OUT (criteria-aidetect-2).",
+  "known_limitations": [
+    "Posted in 2024, after ChatGPT's release: the human label is the dataset's, not verified; some answers may be machine-assisted.",
+    "Informal register."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

@@ -1,0 +1,33 @@
+{
+  "id": "el-greekreddit",
+  "name": "GreekReddit",
+  "source": "https://huggingface.co/datasets/IMISLab/GreekReddit",
+  "revision": "f7473a03fb8201a2d0e232c0ff12cb38079bc7ad",
+  "files": [
+    {
+      "path": "greek_reddit_test.csv",
+      "local": "IMISLab__GreekReddit/greek_reddit_test.csv",
+      "sha256": "be76377ed1b80f1d56c13af39b96c60d326dc739ac7214948edc7fd90c9c7995"
+    },
+    {
+      "path": "greek_reddit_val.csv",
+      "local": "IMISLab__GreekReddit/greek_reddit_val.csv",
+      "sha256": "09526fbbe3bbbcd06a5c59249136ea6e34cfce0f2215f3edeff50eedbd4e4671"
+    }
+  ],
+  "license": "Apache-2.0 (dataset card).",
+  "permitted_use_assessment": "Calibration and evaluation.",
+  "languages": [
+    "el"
+  ],
+  "collection": "Greek subreddit posts (title, text, topic). Reddit base-36 post ids date each post; windows are marked pre/post November 2022.",
+  "categories": {
+    "human": "'text'"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "Calibration source (criteria-aidetect-2), dev/test by document hash.",
+  "known_limitations": [
+    "Informal register; topic-classification dataset, human label presumed."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

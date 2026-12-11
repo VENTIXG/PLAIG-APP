@@ -1,0 +1,33 @@
+{
+  "id": "en-dropslop-ai-essays",
+  "name": "AI essays on the PERSUADE prompts (DropSlop study, December 2026)",
+  "source": "https://huggingface.co/datasets/dropslop/ai-tells-student-essays",
+  "revision": "5e042e5c1ce835d175e05fa0caf455fea330d15c",
+  "files": [
+    {
+      "path": "ai_essays.csv",
+      "local": "dropslop__ai-tells-student-essays/ai_essays.csv",
+      "sha256": "3ec22721d6b28ceba69efbee6ff6f2be56f7d09cbf42ac5c6ab5540893605c9b"
+    },
+    {
+      "path": "student_essays_tell_counts.csv",
+      "local": "dropslop__ai-tells-student-essays/student_essays_tell_counts.csv",
+      "sha256": "cd4c15cefa348e8fee73be3f81b8e712d2887180193008f7cbb7209519d0b410"
+    }
+  ],
+  "license": "CC-BY-4.0 (dataset card).",
+  "permitted_use_assessment": "Evaluation.",
+  "languages": [
+    "en"
+  ],
+  "collection": "600 essays written in December 2026 by claude-sonnet-5-5, claude-haiku-5-5, gpt-5.4-mini and gemini-3.8-flash (150 each) for the 15 PERSUADE 2.0 prompts, instructed to write as a student in grade N. Also per-essay counts of 'AI signs' in PERSUADE 2.0 (no essay text).",
+  "categories": {
+    "ai_generated": "'text' in ai_essays.csv; generator in 'model'"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "HELD OUT (criteria-aidetect-2).",
+  "known_limitations": [
+    "One instruction, default settings: other prompts or editing would change detectability."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

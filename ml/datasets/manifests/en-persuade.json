@@ -1,0 +1,28 @@
+{
+  "id": "en-persuade",
+  "name": "PERSUADE 2.0 corpus (mirror)",
+  "source": "https://huggingface.co/datasets/realbenpope/PERSUADE_manageable",
+  "revision": "f8f374f82418c1acbb30e30ef4de08c903656b44",
+  "files": [
+    {
+      "path": "persuade_full_text.csv",
+      "local": "realbenpope__PERSUADE_manageable/persuade_full_text.csv",
+      "sha256": "187c509645ea25a396572146dbad2270bb02eef32bee0e74076f530739320401"
+    }
+  ],
+  "license": "CC-BY-4.0 for PERSUADE 2.0 (Crossley et al. 2024), as stated by the dropslop card; the mirror's own card says MIT.",
+  "permitted_use_assessment": "Calibration and evaluation.",
+  "languages": [
+    "en"
+  ],
+  "collection": "Argumentative essays by US students in grades 6-12, written before ChatGPT. Mirror integrity: all 15,528 essays joined to the dropslop per-essay counts have identical word counts (regex \\w+).",
+  "categories": {
+    "human": "'full_text'"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "Calibration source (criteria-aidetect-2).",
+  "known_limitations": [
+    "US school students; typographic characters partly removed in the corpus's processing."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

@@ -1,0 +1,65 @@
+{
+  "id": "el-en-scipar",
+  "name": "SciPar en-el document pairs (thesis/dissertation abstracts)",
+  "source": "https://huggingface.co/datasets/ilsp/scipar_parallel_docs",
+  "revision": "c2ebf9075a1b51f0c620357ce1fcc0dc5de55550",
+  "files": [
+    {
+      "path": "en-el/apothesis-eap-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/apothesis-eap-gr_doc_pairs.en-el.tsv",
+      "sha256": "956d6f0125ba95014c7bdda931a73d3e0be18edc41f6b34e61058c23e7eeec49"
+    },
+    {
+      "path": "en-el/dspace-lib-ntua-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/dspace-lib-ntua-gr_doc_pairs.en-el.tsv",
+      "sha256": "f9d9a78f46700f0d45ff2f253633848fdc07d01bc21824ca34a3112e180efa07"
+    },
+    {
+      "path": "en-el/nemertes-library-upatras-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/nemertes-library-upatras-gr_doc_pairs.en-el.tsv",
+      "sha256": "d32b8155dac33a2b55465beb7f27b2af98a576ab46d6b31563d2bed7163f8259"
+    },
+    {
+      "path": "en-el/pandemos-panteion-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/pandemos-panteion-gr_doc_pairs.en-el.tsv",
+      "sha256": "0dc19fccc9d69b333891946fe4d3b711345f82bf34fa88d674cab86c3f4cf9ca"
+    },
+    {
+      "path": "en-el/pyxida-aueb-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/pyxida-aueb-gr_doc_pairs.en-el.tsv",
+      "sha256": "a46fbdeafa18ada10fbbaf7b3aa010c5b38f88bbcc1f9d5ddc27ba65d03c6a6f"
+    },
+    {
+      "path": "en-el/phdtheses-ekt-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/phdtheses-ekt-gr_doc_pairs.en-el.tsv",
+      "sha256": "66b5bf5250e53b3db5c7b98176f60550466ee6d6b18741fcd595ce51918c5e85"
+    },
+    {
+      "path": "en-el/olympias-lib-uoi-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/olympias-lib-uoi-gr_doc_pairs.en-el.tsv",
+      "sha256": "6bf50da0aa6c059c18c8687008068648ffa8befca93106cfe6352c1f51f4f11b"
+    },
+    {
+      "path": "en-el/dione-lib-unipi-gr_doc_pairs.en-el.tsv",
+      "local": "ilsp__scipar_parallel_docs/en-el/dione-lib-unipi-gr_doc_pairs.en-el.tsv",
+      "sha256": "f23a6f459ad0815bc2e31aca1dbb8bbed63501cd3d1bfc83ebaaa90b14d08e1d"
+    }
+  ],
+  "license": "CC-BY-NC-SA-4.0 (dataset card).",
+  "permitted_use_assessment": "Evaluation and calibration only (non-commercial); no redistribution of text.",
+  "languages": [
+    "el",
+    "en"
+  ],
+  "collection": "Greek and English abstracts of theses and dissertations from Greek and Cypriot university repositories (SciPar v2021, all before ChatGPT). Eight repositories are used.",
+  "categories": {
+    "human": "'abstract_L2' (Greek) and 'abstract_L1' (English, written by non-native authors)"
+  },
+  "label_definitions": "Labels as documented by the dataset; not independently verified.",
+  "split_policy": "Greek: calibration source; English: HELD OUT (criteria-aidetect-2).",
+  "known_limitations": [
+    "Academic register.",
+    "Some English abstracts may be the authors' own translations of the Greek ones."
+  ],
+  "note": "Raw data is NOT committed. Download with ml/pipeline/sources.py (pinned revision, sha256-verified)."
+}

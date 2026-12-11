@@ -68,6 +68,7 @@ def fetch(dataset_id: str, data_dir: Path) -> list[Path]:
     out = []
     for f in m["files"]:
         dest = data_dir / f["local"]
+        dest.parent.mkdir(parents=True, exist_ok=True)
         if not dest.exists():
             url = f"https://huggingface.co/datasets/{repo}/resolve/{m['revision']}/{f['path']}"
             tmp = dest.with_suffix(dest.suffix + ".part")
