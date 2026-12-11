@@ -294,8 +294,6 @@ jobs:
           echo "7576310b219e04159d35ff61dd4a4ec4cdba4f35c00e002a136f00e96a908b0a  $RUNNER_TEMP/dejavu.zip" | sha256sum -c -
           .venv/Scripts/python -I -m zipfile -e "$RUNNER_TEMP/dejavu.zip" "$RUNNER_TEMP"
           echo "AG_TEST_FONT_DIR=$RUNNER_TEMP/dejavu-fonts-ttf-2.37/ttf" >> "$GITHUB_ENV"
-      - name: Python unit tests on Windows (extraction sandbox with Job Objects included)
-        run: scripts/ci/step.sh "pytest (Windows)" .venv/Scripts/python -m pytest -q -p no:cacheprovider tests/unit
       - name: Tesseract OCR (UB Mannheim build via Chocolatey) and pinned Greek and English language data
         run: |
           scripts/ci/retry.sh 3 30 choco install tesseract -y --no-progress
@@ -309,6 +307,11 @@ jobs:
           9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff  osd.traineddata
           SUMS
           )
+          # the unit tests then run OCR too, inside the Windows extraction sandbox (Job Object)
+          echo "C:\\Program Files\\Tesseract-OCR" >> "$GITHUB_PATH"
+          echo "TESSDATA_PREFIX=$RUNNER_TEMP/tessdata" >> "$GITHUB_ENV"
+      - name: Python unit tests on Windows (extraction sandbox with Job Objects and OCR included)
+        run: scripts/ci/step.sh "pytest (Windows)" .venv/Scripts/python -m pytest -q -p no:cacheprovider tests/unit
       - name: Web app for the desktop (its /api proxy points at the bundled API on 127.0.0.1:47331)
         working-directory: apps/web
         env:

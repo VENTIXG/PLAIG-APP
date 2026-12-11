@@ -161,7 +161,11 @@ test.describe.serial('AcademicGuard desktop, one-PC mode', () => {
       if (['COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED'].includes(job.status)) break;
       await new Promise((r) => setTimeout(r, 1000));
     }
-    expect(job.status, JSON.stringify(job)).toBe('COMPLETED');
+    if (job.status !== 'COMPLETED') {
+      // the extraction warnings (codes and reasons, never document text) say why, e.g. OCR_FAILED
+      const failed = await api.get(`/api/v1/documents/${doc.id}`).catch((e) => String(e));
+      expect(job.status, JSON.stringify({ job, document: failed })).toBe('COMPLETED');
+    }
     const text = (await api.get(`/api/v1/documents/${doc.id}/text`)).text;
     const detail = await api.get(`/api/v1/documents/${doc.id}`);
     report.ocr = {

@@ -174,7 +174,7 @@ def test_pdf_partial_when_some_pages_need_ocr(fx):
 @pytest.mark.skipif(not HAS_TESSERACT, reason="Tesseract with ell+eng not installed")
 def test_pdf_ocr_greek_when_available(fx):
     r = extract(fx("scanned.pdf"))
-    assert r.status == ExtractionStatus.COMPLETE
+    assert r.status == ExtractionStatus.COMPLETE, [(w.code, w.message) for w in r.warnings]
     assert r.blocks and all(b.extraction_method == "ocr" for b in r.blocks)
     assert "Καλημέρα" in r.raw_text
     assert r.blocks[0].quality["ocr_confidence"] > 50

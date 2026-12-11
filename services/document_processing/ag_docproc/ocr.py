@@ -99,7 +99,9 @@ class TesseractOcr:
             capture_output=True, timeout=self.timeout_seconds, env=_ocr_env(),
         )
         if proc.returncode != 0:
-            raise RuntimeError(f"tesseract exited with {proc.returncode}")
+            # Tesseract's own error line (it names the image file, never the recognised text)
+            errs = [ln.strip() for ln in proc.stderr.decode("utf-8", errors="replace").splitlines() if ln.strip()]
+            raise RuntimeError(f"tesseract exited with {proc.returncode}" + (f": {errs[-1][:200]}" if errs else ""))
         return _parse_tsv(proc.stdout.decode("utf-8", errors="replace"))
 
 

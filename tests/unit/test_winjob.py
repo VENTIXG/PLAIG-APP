@@ -72,3 +72,19 @@ def test_extraction_over_its_memory_limit_is_a_resource_error(fx):
     with pytest.raises(ResourceLimitError):
         run_extraction(str(fx("greek_english.pdf")), DocumentFormat.PDF,
                        limits=SandboxLimits(memory_bytes=24 * 1024 * 1024))
+
+
+def test_ocr_of_a_scanned_page_inside_and_outside_the_job(fx):
+    """The desktop app OCRs scanned pages inside the Job Object: compare with the same extraction without it."""
+    from ag_docproc import DocumentFormat, run_extraction
+    from ag_docproc.ocr import TesseractOcr
+
+    status = TesseractOcr().status()
+    if not status.available:
+        pytest.skip(f"Tesseract with ell+eng not available: {status.code} {status.detail}")
+    results = {}
+    for isolate in (False, True):
+        r = run_extraction(str(fx("scanned.pdf")), DocumentFormat.PDF, isolate=isolate)
+        results["job" if isolate else "no job"] = (str(r.status), [p.status for p in r.pages],
+                                                   [(w.code, w.message) for w in r.warnings], "Καλημέρα" in r.raw_text)
+    assert all(found for *_, found in results.values()), results

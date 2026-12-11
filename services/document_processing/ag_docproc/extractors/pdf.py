@@ -249,7 +249,10 @@ class PdfExtractor:
         try:
             result = options.ocr.recognize(img_path)
         except Exception as exc:  # noqa: BLE001 - OCR failures are reported, never fatal
-            warnings.append(ExtractionWarning("OCR_FAILED", f"OCR failed for page: {type(exc).__name__}", page=pno))
+            # RuntimeError comes from the OCR adapter (an OCR status code or Tesseract's exit status), so its
+            # message is safe to keep; anything else is reported by type only
+            reason = f"{type(exc).__name__}: {exc}" if type(exc) is RuntimeError else type(exc).__name__
+            warnings.append(ExtractionWarning("OCR_FAILED", f"OCR failed for page: {reason}", page=pno))
             return []
         finally:
             try:
