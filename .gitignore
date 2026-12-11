@@ -51,3 +51,4 @@ desktop/runtime/
 desktop/release/
 desktop/test-results/
 desktop/requirements.txt
+!desktop/build/
