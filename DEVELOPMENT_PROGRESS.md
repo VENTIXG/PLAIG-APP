@@ -144,6 +144,6 @@
       from registry images (executed in the sandbox)
 - [x] Deliverables: FULL_CODEBASE_AUDIT, BUGS_AND_FIXES, SECURITY_AUDIT, TEST_RESULTS, CROSS_PLATFORM_INSTALLATION,
       GITHUB_RELEASE_GUIDE, PRODUCTION_DEPLOYMENT, FINAL_PROJECT_STATUS
-- [ ] First CI run on GitHub (docs/FINAL_PROJECT_STATUS.md §8)
+- [x] CI on GitHub: all five jobs pass, including OCR inside the image and the secret scan (docs/FINAL_PROJECT_STATUS.md §8)
 - [ ] Owner steps: licence, repository settings, first release tag, deployment (docs/FINAL_PROJECT_STATUS.md §7)
 - [ ] Validated AI-writing model: **none**; Firefox, Safari and real-device testing: **not done**

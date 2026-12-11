@@ -70,8 +70,8 @@ PHASE_1_HANDOFF.md.
 | Session tokens are bearer cookies | Theft via a compromised browser | Short idle timeout (60 min) is in place; consider binding sessions to a device |
 | Celery broker without authentication in Compose | The broker is reachable from containers on the same network | It is not published to the host; use Redis/Valkey ACLs and TLS in production |
 | No TLS in the lightweight Compose stack | Cookies are `Secure`, so plain HTTP only works on localhost | Use the institutional profile (Caddy with TLS, Phase 5) |
-| Dependency vulnerabilities | Supply chain | Lockfiles are pinned; audited in Phase 5 with no known vulnerabilities (§7.4); add the same commands to CI |
-| The OCR (Tesseract) layer of the Docker image was not built in the development sandbox | Unverified packaging of that layer | Build once on a machine with Debian mirror access (see ENVIRONMENT.md) |
+| Dependency vulnerabilities | Supply chain | Lockfiles are pinned; audited in Phase 5 with no known vulnerabilities (§7.4). Since 0.9.0 the same audits run in CI on every push, and Dependabot proposes updates (§8) |
+| ~~The OCR (Tesseract) layer of the Docker image was not built in the development sandbox~~ | **Closed in 0.9.0**: CI builds the backend image with OCR and checks on every push that it reads a scanned Greek and English page (docs/FINAL_PROJECT_STATUS.md §8) | – |
 
 ## 6. Phase 2: similarity, sources and providers
 

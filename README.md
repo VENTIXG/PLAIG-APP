@@ -1,5 +1,7 @@
 # AcademicGuard AI
 
+[![CI](https://github.com/VENTIXG/PLAIG-APP/actions/workflows/ci.yml/badge.svg)](https://github.com/VENTIXG/PLAIG-APP/actions/workflows/ci.yml)
+
 An independent, self-hostable academic-integrity platform for Greek and English documents. Teachers upload
 student work; AcademicGuard extracts the text, compares it with the institution's own repositories, checks
 the files for hidden or substituted characters, and presents the evidence in a report that supports the
@@ -94,7 +96,8 @@ Rules for contributors (and AI agents): [CLAUDE.md](CLAUDE.md).
 Every push runs the CI workflow: lint, migrations, all tests, end-to-end tests, the Docker acceptance test,
 dependency audits and a secret scan. Pushing a tag `v<version>` runs the release workflow, which publishes
 only what passed: container images on the GitHub Container Registry, and a draft release with the source
-archive, SBOMs and `SHA256SUMS`. No release has been published yet. How to cut and verify a release:
+archive, SBOMs and `SHA256SUMS`. The badge at the top shows the latest CI result on the default branch. No
+release has been published yet. How to cut and verify a release:
 [docs/GITHUB_RELEASE_GUIDE.md](docs/GITHUB_RELEASE_GUIDE.md).
 
 ## Known limitations

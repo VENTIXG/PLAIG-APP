@@ -33,12 +33,15 @@ docs/BUGS_AND_FIXES.md. Status of every subsystem: docs/FINAL_PROJECT_STATUS.md.
   downgrade, upgrade), all Python tests on PostgreSQL and Valkey, dependency vulnerability audits (pip-audit,
   npm audit), web typecheck, unit tests and production build, a check that the web API types match the
   backend, the Playwright suite against the real stack, the Docker images with the Compose acceptance test,
-  the release files, and a committed-secret scan (gitleaks) of the whole history.
+  the release files, and a committed-secret scan (gitleaks) of the whole history. The Docker job also checks
+  that the backend image reads a scanned Greek and English page with OCR. Steps that only download packages
+  are retried; tests are never retried.
 - Release workflow (`.github/workflows/release.yml`) for `v*` tags: runs the whole CI, checks the tag against
   the version and this changelog, acceptance-tests the images it then publishes to the GitHub Container
   Registry, and creates a draft GitHub release with the source archive, CycloneDX SBOMs and SHA256SUMS.
   `scripts/release.py` does the same checks and builds the same files locally. Dependabot configuration for
-  Python, npm, Docker base images and GitHub Actions.
+  Python, npm, Docker base images and GitHub Actions; it does not propose new major versions of Python,
+  Node.js, `@types/node` or TypeScript, which are changed deliberately.
 - `AG_BACKEND_IMAGE` and `AG_WEB_IMAGE` select published images instead of a local build.
 - End-to-end tests for files above 10 MiB, the password-reset flow, the PWA (manifest, icons, Chromium
   installability, service-worker cache contents, offline and update notices) and automated accessibility

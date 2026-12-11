@@ -32,12 +32,15 @@ keep their logs as a downloadable artifact for 7 days (synthetic test data only)
 
 **Dependabot pull requests.** Treat each one as an ordinary change: merge it only when all five CI checks are
 green, after reading the updated package's release notes. A new major version of a GitHub Action can change how
-it behaves; the CI run on the pull request shows whether the workflows still work. The runtimes are changed on
+it behaves. The CI run on the pull request shows whether the CI workflow still works; the release workflow runs
+only for a tag, so the next release is the first to use the new version there. A pull request is tested
+against the default branch as it was when the pull request was opened or last updated: if the branch has changed
+since, comment `@dependabot rebase` on it, and CI runs again on the current code. The runtimes are changed on
 purpose, not by the weekly bot: the project stays on Python 3.12 and on the Node.js 22 LTS line (with
 `@types/node` 22 to match) until the owner decides to move. Moving means changing, together, `pyproject.toml`,
 `infrastructure/docker/python.Dockerfile` or `web.Dockerfile`, `PYTHON_VERSION` or `NODE_VERSION` in both
-workflows, and the documentation, and then running the full CI. Dependabot pull requests opened before this rule
-was added may need to be closed by hand.
+workflows, and the documentation, and then running the full CI. When this rule was added, Dependabot closed its
+four open pull requests for such versions by itself, within seconds of the push.
 
 Cost: GitHub-hosted runners are free for public repositories. If the repository is made private, the
 minutes count against the account's included Actions minutes (a full CI run uses roughly the sum of the job

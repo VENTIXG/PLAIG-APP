@@ -33,3 +33,37 @@ EXIT 0
 $ python3 scripts/release.py check v0.9.0   (expected to fail until the CHANGELOG section is dated)
 release check failed: CHANGELOG.md section [0.9.0] is still marked 'unreleased': date it first
 EXIT 1
+
+# After the first CI runs on GitHub (workflow and script changes in commits 4120732 and 2abd684), 15:25-15:31 UTC:
+$ actionlint 1.7.12 .github/workflows/*.yml
+EXIT 0
+$ bash -n scripts/ci/retry.sh scripts/docker_acceptance.sh
+EXIT 0
+$ uvx --from shellcheck-py==0.11.0.1 shellcheck scripts/ci/retry.sh scripts/ci/step.sh scripts/docker_acceptance.sh   (all severities)
+EXIT 0
+# scripts/ci/retry.sh ATTEMPTS DELAY CMD. ./flaky.sh fails twice, then succeeds (it counts its calls in a file).
+$ scripts/ci/retry.sh 3 1 ./flaky.sh
+flaky attempt 1
+retry.sh: attempt 1 of 3 failed (exit 1); trying again in 1s
+flaky attempt 2
+retry.sh: attempt 2 of 3 failed (exit 1); trying again in 1s
+flaky attempt 3
+EXIT 0
+$ scripts/ci/retry.sh 2 1 ./flaky.sh   (counter reset)
+flaky attempt 1
+retry.sh: attempt 1 of 2 failed (exit 1); trying again in 1s
+flaky attempt 2
+retry.sh: all 2 attempts failed (last exit 1)
+EXIT 1
+$ scripts/ci/retry.sh 2 0 bash -c 'exit 100'
+retry.sh: attempt 1 of 2 failed (exit 100); trying again in 0s
+retry.sh: all 2 attempts failed (last exit 100)
+EXIT 100
+$ scripts/ci/retry.sh 3 5 true
+EXIT 0
+$ python3 scripts/release.py check
+version 0.9.0: consistent
+EXIT 0
+$ .venv/bin/ruff check .
+All checks passed!
+EXIT 0

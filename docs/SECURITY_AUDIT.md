@@ -47,11 +47,11 @@ Details, causes and evidence: docs/BUGS_AND_FIXES.md. No Critical finding.
 
 | Check | Result |
 |---|---|
-| `pip-audit 2.9.0` on all 239 locked Python requirements (`uv export --all-groups`) | No known vulnerabilities (2026-12-11) |
+| `pip-audit 2.9.0` on all 86 pinned Python packages (`uv export --all-groups`; the file has 239 lines with its comments) | No known vulnerabilities (2026-12-11) |
 | `npm audit --omit=dev` and `npm audit` (web) | 0 vulnerabilities (2026-12-11) |
 | Pattern scan of the full git history for private keys, cloud and GitHub tokens, JWTs | no match |
 | Approximation of gitleaks' generic-key rule over the history | only false positives (import lines, header names, the clearly marked test key `test-secret-key-not-for-production`) |
-| gitleaks itself | runs in CI on every push; it could not be run in the audit sandbox (its image host is blocked there); result: docs/FINAL_PROJECT_STATUS.md §8 |
+| gitleaks v8.28.0 over the whole history, in CI on every push and here (built from its source module, because its image host is blocked in this sandbox) | three findings, none a credential: a synthetic token in a unit test, a variable name in the acceptance script, and a comment in `.gitleaksignore` that quoted the latter. Each is ignored by fingerprint; the scan then finds nothing (`v0.9.0-secret-scan.txt`; CI: docs/FINAL_PROJECT_STATUS.md §8) |
 | Probe of the forwarded-address chain (B2) before and after the fix | before: one address for everybody; after: the address Caddy sees, forged headers ignored |
 | Production start with each unsafe setting | refused, with the setting named |
 

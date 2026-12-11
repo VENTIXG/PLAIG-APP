@@ -42,6 +42,8 @@ Executed on 2026-12-11 in the development sandbox: Linux x86-64, 4 CPUs, Postgre
 | PWA update | open tab, then rebuild and replace the web container | notice, then the new build after Reload | notice shown; after Reload the notice is gone, the cache holds only the new build and the new service worker is active | PASS | `v0.9.0-pwa-update-flow.txt` |
 | Release files of commit f97e3d1 | `python3 scripts/release.py assets f97e3d1 OUT`; `sha256sum -c SHA256SUMS` | source archive, two SBOMs, checksums that verify; refuses a non-empty output directory | 4,368,730-byte archive (536 entries, no `.env`, `var/`, `node_modules` or `.venv`); CycloneDX 1.5 SBOMs with 64 Python and 30 npm production components; all three checksums OK; non-empty directory refused | PASS | `v0.9.0-release-assets.txt` |
 | Deployment from released images | local `registry:2`, `AG_BACKEND_IMAGE`/`AG_WEB_IMAGE`, `docker compose pull`, `up -d --no-build` | stack runs on the pulled images | all images pulled; `/ready` OK; every service on the registry images; login page 200 | PASS | `v0.9.0-docker-released-images.txt` |
+| Secret scan of the git history | gitleaks v8.28.0, `gitleaks git --redact --config .gitleaks.toml .` (built here from its source module; CI runs its image) | no leaks | at commit 4120732: 1 finding, the same as in CI (a comment in `.gitleaksignore` quoted a flagged line). After the correction: 15 commits, then 16 commits, "no leaks found" | PASS after the fix | `v0.9.0-secret-scan.txt` |
+| CI on GitHub | the five jobs of `.github/workflows/ci.yml` on each push (results read from GitHub's checks API) | all pass | `2293fb1`, `6331b45`, `4120732`: Python, Web, End-to-end and Docker passed; Security failed (findings that are not secrets, then a comment in the ignore list). `2abd684`: all five passed; in the Docker job the backend image read the scanned Greek and English page with OCR, and the 22 acceptance records passed | PASS at `2abd684` | `v0.9.0-ci-github.txt`; docs/FINAL_PROJECT_STATUS.md §8 |
 
 The large PDF in the institutional test was processed as **partial**, with the warning `OCR_UNAVAILABLE` on page 2.
 That page holds only an image; the image used here has no Tesseract. Reporting it, rather than skipping it
@@ -51,12 +53,9 @@ Test counts grew from 393 Python, 43 web unit and 33 E2E tests (Phase 5) to 412,
 
 ### Not executed in this record
 
-* **gitleaks** (secret scan of the git history): its image could not be downloaded here, because its blob host is
-  blocked by this sandbox's proxy. It runs in the CI job *Security* (result: docs/FINAL_PROJECT_STATUS.md §8). A pattern scan of the history for private
-  keys and tokens found nothing (docs/SECURITY_AUDIT.md).
-* **OCR inside the Docker image**: not built here. The CI job *Docker* builds the backend image with OCR
-  (docs/FINAL_PROJECT_STATUS.md §8). Native
-  OCR tests pass in the Python suite.
+* **OCR inside the Docker image** was not run here: the Debian mirrors are blocked, so the local images have no
+  OCR. It was run in CI instead: the job *Docker* builds the backend image with OCR and reads a scanned Greek and
+  English page in it (docs/FINAL_PROJECT_STATUS.md §8). Native OCR tests pass in the Python suite.
 * **Firefox, Safari/WebKit, real phones and tablets**: not available here. The mobile and tablet results are
   Chromium viewport emulation, not devices (docs/CROSS_PLATFORM_INSTALLATION.md §C).
 * **Installing the web app on real devices**, and screen readers: not tested.

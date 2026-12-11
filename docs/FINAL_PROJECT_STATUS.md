@@ -23,7 +23,7 @@ step for the owner (§7).
 | Authorization | Every lookup scoped; outside scope is 404; tenant isolation | `test_tenant_isolation_sweep.py` (68 operations); IDOR tests; acceptance step 22 |
 | Documents | Upload and paste of PDF, DOCX, TXT and RTF; type, size, zip-bomb and encryption checks; sandboxed extraction with exact offsets | pytest; acceptance steps 6–9 |
 | Documents | Large files through the web address, up to the 100 MiB limit (B1) | E2E `09` (12 MB); institutional profile (17,332,626 bytes through Caddy) |
-| Documents | OCR of scanned pages with Tesseract (Greek, English), native installation | pytest OCR tests |
+| Documents | OCR of scanned pages with Tesseract (Greek, English): native installation, and inside the production backend image | pytest OCR tests; CI job *Docker* (§8) |
 | Similarity | Repositories, indexing, exact and approximate verified matches, Greek handling, exclusions with revisions, source search | pytest (independent English and Greek validation); E2E `02`, `03`; acceptance steps 10–14 |
 | Reports | Report viewer, side-by-side comparison, PDF/CSV/JSON exports equal to the stored values | E2E `03`; acceptance step 18 |
 | AI writing | The engine reports "model unavailable" with no number, because no model is validated | acceptance step 15; E2E `04` |
@@ -34,21 +34,21 @@ step for the owner (§7).
 | Security | The API records each client's own address behind the web container and Caddy, also when a client forges `X-Forwarded-For` (B2) | unit test; `v0.9.0-docker-institutional.txt` |
 | Administration | Member changes check the institution first (B6) | `test_member_update_checks_the_institution_before_changing_anything` |
 | Database | Migrations `0001`–`0005`: upgrade, no drift, downgrade to `0003` and upgrade again | `v0.9.0-migrations-config.txt` |
-| Deployment | Clean Docker installation and the 24-step acceptance test | `v0.9.0-docker-clean-acceptance.txt` (run 4) |
+| Deployment | Clean Docker installation and the 24-step acceptance test | `v0.9.0-docker-clean-acceptance.txt` (runs 4 and 6); CI job *Docker* on every push (§8) |
 | Deployment | Institutional profile: Caddy with TLS (internal certificate authority for `localhost`), security headers, operational endpoints hidden | `v0.9.0-docker-institutional.txt` |
 | Deployment | Upgrade of a Phase 5 installation with its data, using `down` then `up -d` | `v0.9.0-docker-upgrade.txt` |
 | Deployment | Running from pre-built images (`AG_BACKEND_IMAGE`, `AG_WEB_IMAGE`, `pull`, `up --no-build`), with a local registry | `v0.9.0-docker-released-images.txt` |
 | Versioning | One version (0.9.0) everywhere; the release gate refuses an undated version | `test_release_consistency.py`; `scripts/release.py check` |
-| Dependencies | No known vulnerabilities in the 86 locked Python packages or the npm tree | `v0.9.0-dependency-audit.txt` |
+| Dependencies | No known vulnerabilities in the 86 locked Python packages or the npm tree | `v0.9.0-dependency-audit.txt`; CI jobs *Python* and *Web* (§8) |
+| Dependencies | Dependabot proposes weekly updates; new major versions of Python, Node.js, `@types/node` and TypeScript are excluded | after the rule was added, Dependabot closed its four pull requests for such versions itself (§8) |
+| Security | No credentials in the git history: gitleaks v8.28.0 over the whole history finds nothing. Three reviewed findings that are not secrets are ignored by fingerprint | CI job *Security* (§8); `v0.9.0-secret-scan.txt` |
+| Continuous integration | The five CI jobs run on GitHub on every push and pull request, and all five pass | §8 |
 
 ## 2. Implemented, not fully verified
 
 | Item | What was verified | What was not, and why |
 |---|---|---|
-| CI workflow (`.github/workflows/ci.yml`) | `actionlint` passes; each step was run locally with the same commands, except gitleaks | Its run on GitHub: see §8 |
 | Release workflow (`.github/workflows/release.yml`) | `actionlint` passes. Its steps were run locally: the release checks, the release files with their checksums, image builds, the acceptance test on the built images, and image use from a registry | It runs only when the owner pushes a version tag. Publishing to the GitHub Container Registry and creating the draft release have never run |
-| Dependabot (`.github/dependabot.yml`) | the configuration file | It acts only on GitHub |
-| OCR inside the Docker image | native OCR tests pass | The images here were built with `INSTALL_OCR=false` (Debian mirrors blocked). The CI job *Docker* builds the image with OCR (§8); no test runs OCR inside the image |
 | Backup and restore | verified in Phase 5 (restore into an isolated stack, state identical); the scripts did not change | Not repeated with the 0.9.0 Compose files. Keep `AG_DOCKER_SUBNET` distinct when restoring next to a running stack (docs/BACKUP_RESTORE.md) |
 | HTTPS with a public certificate | Caddy configuration validated; TLS tested with Caddy's internal certificate authority on `localhost` | Issuing a public certificate needs a public DNS name and ports 80/443 |
 | Installing the web app on devices | Chromium's own installability check passes | Not installed on Windows, macOS, Android, iPhone or iPad devices; Firefox and Safari not tested (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
@@ -84,7 +84,6 @@ step for the owner (§7).
 | English AI-writing detection | The trained model failed validation: its false-positive rate on out-of-distribution human text was 7.26 % (limit 5 %) | More diverse human-written English data, a new model and a new untouched test set (docs/AI_DETECTION_EVALUATION.md) |
 | Greek AI-writing detection | No suitable licensed data of human and machine Greek text | Such a corpus, then training and evaluation under the same rules |
 | CORE, Europe PMC, arXiv, DOAJ | Not implemented; their hosts are not reachable from the development environment | Network access and an implementation reviewed for terms of use |
-| gitleaks in the development sandbox | Its image host is blocked here | Runs in CI (§8) |
 | Tests on Firefox, Safari and real devices | Not available in the development environment | Testing on those browsers and devices (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
 | Settings only the owner can change | Licence; Actions, rulesets and code-security settings; package visibility; pushing a release tag | §7 |
 | Legal review and a data-protection impact assessment | The institution's responsibility; no compliance is claimed | docs/PRIVACY.md §6 |
@@ -145,7 +144,43 @@ python3 scripts/release.py assets HEAD /tmp/academicguard-dist && (cd /tmp/acade
    (docs/GITHUB_RELEASE_GUIDE.md §4).
 4. **Deployment**: follow docs/PRODUCTION_DEPLOYMENT.md on the institution's server, including backups and the
    security checklist, and arrange the legal review of docs/PRIVACY.md §6.
+5. **Dependabot pull requests**: six are open (§8). Merge one only when all five CI checks are green on it
+   (docs/GITHUB_RELEASE_GUIDE.md §1).
 
 ## 8. Continuous integration on GitHub
 
-The CI result for the commit that adds this file is recorded here after its first run on GitHub.
+The CI workflow first ran on GitHub on 2026-12-11. These are the results for each commit, as GitHub's checks
+API reports them. The raw record, with times and the annotations of each job, is in
+`docs/test-results/v0.9.0-ci-github.txt`.
+
+| Commit | Python | Web | End-to-end | Docker | Security |
+|---|---|---|---|---|---|
+| `2293fb1` adds the workflows | passed | passed | passed | passed | **failed**: 2 findings, location not printed |
+| `6331b45` the scan prints where a finding is | passed | passed | passed | passed | **failed**: the same 2 findings, neither a secret |
+| `4120732` ignore list; OCR check inside the image | passed | passed | passed | passed; OCR read Greek and English | **failed**: 1 finding, in the ignore list itself |
+| `2abd684` ignore list corrected; retried downloads | passed | passed | passed | passed; OCR read Greek and English | passed |
+
+* **Security.** None of the three findings is a credential. They are a synthetic token in a unit test
+  (`apps/web/tests/reset-token.test.ts`), a variable name in `scripts/acceptance_test.py`, and a comment in the
+  first `.gitleaksignore` that quoted that line. `.gitleaksignore` lists all three by fingerprint. gitleaks then
+  finds nothing in the whole history, in CI and in a local run of the same version (`v0.9.0-secret-scan.txt`).
+* **OCR inside the image.** The *Docker* jobs of `4120732` and `2abd684` built the backend image with OCR. It read
+  a scanned page with Greek and English lines and no text layer, and reported
+  `{"status": "complete", "warnings": ["OCR_APPLIED"], "greek_found": true, "english_found": true}`. The
+  24-step acceptance test then passed on those images (`all_passed=True`, 22 records PASS).
+* **Warning.** GitHub warns that `actions/cache@v4` targets Node.js 20, which its runners have deprecated. The
+  action still runs, on Node.js 24. Dependabot pull request #5 moves it to v6.
+* **Dependabot.** Its first run opened ten pull requests. Four proposed new runtime or toolchain generations:
+  Node.js 25, Python 3.13, `@types/node` 26 and TypeScript 7. After the `ignore` rule was added, Dependabot
+  closed those four itself. Six remain for the owner (§7): #1 `actions/setup-node` 5→7,
+  #3 `actions/setup-python` 6→7, #5 `actions/cache` 4→6, #6 `actions/checkout` 5→7, #7 `actions/upload-artifact`
+  4→7, and #8 `@playwright/test` 1.63.0→1.65.2. On all six, the Python, Web, End-to-end and Docker checks passed
+  (one of the two E2E runs of #7 failed, see the next item). Dependabot rebased #5 onto `2abd684`, and it passes
+  all five checks. The other five were tested on older commits (`2293fb1`, or `4120732` for #8), whose ignore list
+  was missing or incomplete, so their Security check failed. Comment `@dependabot rebase` on each to test it on
+  the current code.
+* **A package mirror failed once.** In one E2E run of #7, the step that installs the browser's system libraries
+  failed before any test ran, because the runner's apt source `packages.microsoft.com` answered 403. The other
+  run of the same commit passed. Steps that only download packages are now retried up to three times
+  (`scripts/ci/retry.sh`); tests are never retried.
+* **Not run yet:** the release workflow. It runs only when the owner pushes a version tag (§2).

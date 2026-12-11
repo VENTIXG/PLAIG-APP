@@ -36,8 +36,9 @@ Grouped by area. Each is either measured, tested or a design boundary; none is h
 
 ## Documents
 
-12. OCR quality depends on Tesseract; the Docker image could not be built with OCR in the development sandbox
-    (apt mirror blocked), so OCR in the container image is untested there (native OCR is tested).
+12. OCR quality depends on Tesseract. OCR inside the production backend image is checked by the CI job
+    *Docker* on every push: a scanned page with Greek and English lines must be read (docs/FINAL_PROJECT_STATUS.md
+    §8). An image built with `INSTALL_OCR=false` has no OCR; scanned pages then get the warning `OCR_UNAVAILABLE`.
 13. No pixel-accurate PDF rendering in the viewer: highlights are on extracted text.
 14. Limits: 100 MiB per file, 800 pages, extraction 300 CPU-s / 600 s wall / 2 GB memory (configurable).
 

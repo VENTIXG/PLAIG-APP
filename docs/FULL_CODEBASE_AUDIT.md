@@ -121,7 +121,9 @@ the existing tests did not cover.
 
 * **B8 (Low)**: hard-coded version `0.1.0` — fixed; one version (0.9.0) everywhere, checked by tests and CI.
 * There was no CI and no release process. Added: `.github/workflows/ci.yml`, `release.yml`, Dependabot,
-  `scripts/release.py`, CHANGELOG.md, docs/GITHUB_RELEASE_GUIDE.md.
+  `scripts/release.py`, CHANGELOG.md, docs/GITHUB_RELEASE_GUIDE.md. The first runs on GitHub, and the four
+  problems they showed in this work's own CI set-up, are in docs/FINAL_PROJECT_STATUS.md §8 and
+  docs/BUGS_AND_FIXES.md.
 
 ### 4.9 Documentation
 

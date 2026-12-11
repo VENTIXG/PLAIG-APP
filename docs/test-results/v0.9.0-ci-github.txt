@@ -1,0 +1,121 @@
+# CI on GitHub for version 0.9.0: the check runs of the CI workflow (.github/workflows/ci.yml) for each pushed commit,
+# read from GitHub's checks API on Fri Dec 11 15:34 UTC 2026. Each job's annotations follow its results: errors written by
+# scripts/ci/step.sh (last lines of a failed step), notices from scripts/docker_acceptance.sh, and GitHub's own warnings.
+# Lines of the gitleaks image download (Pulling/Waiting/Download complete…) and the generic
+# "Process completed with exit code 1." are omitted. Dependabot's own update jobs are not part of CI and are not listed.
+
+######## commit 2293fb1  "Add the CI and release workflows"
+$ gh api repos/VENTIXG/PLAIG-APP/commits/2293fb1…/check-runs   (jobs of the CI workflow; times UTC)
+Docker       success   15:06:47 → 15:09:15
+End-to-end   success   15:06:48 → 15:10:15
+Python       success   15:06:48 → 15:12:29
+Security     failure   15:06:48 → 15:06:56
+Web          success   15:06:47 → 15:07:22
+  [Python · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  [Security · failure] gitleaks (exit 1)
+      Unable to find image 'ghcr.io/gitleaks/gitleaks:v8.28.0' locally
+      Digest: sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+      Status: Downloaded newer image for ghcr.io/gitleaks/gitleaks:v8.28.0
+      3:06PM INF 13 commits scanned.
+      3:06PM INF scanned ~3931896 bytes (3.93 MB) in 1.32s
+      3:06PM WRN leaks found: 2
+      
+  [End-to-end · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
+######## commit 6331b45  "CI secret scan: on a finding, print where it is (never the value)"
+$ gh api repos/VENTIXG/PLAIG-APP/commits/6331b45…/check-runs   (jobs of the CI workflow; times UTC)
+Docker       success   15:15:15 → 15:17:29
+End-to-end   success   15:13:42 → 15:19:18
+Python       success   15:15:54 → 15:21:10
+Security     failure   15:15:07 → 15:15:16
+Web          success   15:16:47 → 15:17:30
+  [Python · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  [Security · failure] gitleaks (exit 1)
+      Unable to find image 'ghcr.io/gitleaks/gitleaks:v8.28.0' locally
+      Digest: sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+      Status: Downloaded newer image for ghcr.io/gitleaks/gitleaks:v8.28.0
+      3:15PM INF 24 commits scanned.
+      3:15PM INF scanned ~3947190 bytes (3.95 MB) in 1.33s
+      3:15PM WRN leaks found: 2
+      generic-api-key  apps/web/tests/reset-token.test.ts:5  commit f97e3d1c2954  fingerprint f97e3d1c295410b40f87ebbba63d1f121a925354:apps/web/tests/reset-token.test.ts:generic-api-key:5
+      generic-api-key  scripts/acceptance_test.py:181  commit 4c4501b803e8  fingerprint 4c4501b803e80ae9743df79c9c5b3f8eed686be6:scripts/acceptance_test.py:generic-api-key:181
+      
+  [End-to-end · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
+######## commit 4120732  "CI: OCR check inside the backend image, gitleaks ignore list, Dependabot runtime rules"
+$ gh api repos/VENTIXG/PLAIG-APP/commits/4120732…/check-runs   (jobs of the CI workflow; times UTC)
+Docker       success   15:22:01 → 15:24:28
+End-to-end   success   15:22:01 → 15:25:29
+Python       success   15:22:00 → 15:27:36
+Security     failure   15:22:01 → 15:22:15
+Web          success   15:22:01 → 15:22:48
+  [Python · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  [Docker · notice] Docker acceptance test
+      all_passed=True; records: 1:PASS 2:PASS 3:PASS 4:PASS 5:PASS 6:PASS 7:PASS 8:PASS 9:PASS 10:PASS 11:PASS 12:PASS 13:PASS 14:PASS 15:PASS 17:PASS 18:PASS 20:PASS 21:PASS 22:PASS 23:PASS 24:PASS
+  [Docker · notice] OCR inside the backend image
+      {"status": "complete", "warnings": ["OCR_APPLIED"], "greek_found": true, "english_found": true}
+  [Security · failure] gitleaks (exit 1)
+      Unable to find image 'ghcr.io/gitleaks/gitleaks:v8.28.0' locally
+      Digest: sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+      Status: Downloaded newer image for ghcr.io/gitleaks/gitleaks:v8.28.0
+      3:22PM INF 21 commits scanned.
+      3:22PM INF scanned ~3944381 bytes (3.94 MB) in 975ms
+      3:22PM WRN leaks found: 1
+      generic-api-key  .gitleaksignore:6  commit 412073245204  fingerprint 4120732452045642834d2807b4bc622fd7049920:.gitleaksignore:generic-api-key:6
+      
+  [End-to-end · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
+######## commit 2abd684  "CI: fix the secret-scan ignore list, retry download-only steps, record CI findings"
+$ gh api repos/VENTIXG/PLAIG-APP/commits/2abd684…/check-runs   (jobs of the CI workflow; times UTC)
+Docker       success   15:27:43 → 15:30:01
+End-to-end   success   15:27:43 → 15:30:44
+Python       success   15:27:43 → 15:34:16
+Security     success   15:27:43 → 15:27:52
+Web          success   15:27:43 → 15:28:18
+  [End-to-end · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  [Python · warning] 
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  [Docker · notice] Docker acceptance test
+      all_passed=True; records: 1:PASS 2:PASS 3:PASS 4:PASS 5:PASS 6:PASS 7:PASS 8:PASS 9:PASS 10:PASS 11:PASS 12:PASS 13:PASS 14:PASS 15:PASS 17:PASS 18:PASS 20:PASS 21:PASS 22:PASS 23:PASS 24:PASS
+  [Docker · notice] OCR inside the backend image
+      {"status": "complete", "warnings": ["OCR_APPLIED"], "greek_found": true, "english_found": true}
+
+
+######## Dependabot pull requests (read 15:35 UTC)
+$ gh api repos/VENTIXG/PLAIG-APP/pulls?state=all   (number, state, title)
+#10 closed Bump typescript from 6.0.3 to 7.0.2 in /apps/web
+#9 closed Bump @types/node from 22.20.7 to 26.6.11 in /apps/web
+#8 open Bump @playwright/test from 1.63.0 to 1.65.2 in /apps/web in the web-minor-and-patch group across 1 directory
+#7 open Bump actions/upload-artifact from 4 to 7
+#6 open Bump actions/checkout from 5 to 7
+#5 open Build(deps): Bump actions/cache from 4 to 6
+#4 closed Bump python from 3.12-slim-bookworm to 3.13-slim-bookworm in /infrastructure/docker
+#3 open Bump actions/setup-python from 6 to 7
+#2 closed Bump node from 22-alpine to 25-alpine in /infrastructure/docker
+#1 open Bump actions/setup-node from 5 to 7
+$ gh api repos/VENTIXG/PLAIG-APP/issues/{2,4,9,10}/comments   (who closed the four closed pull requests, and why)
+#2 dependabot[bot] 2026-12-11T15:22:00Z: Looks like node is no longer being updated by Dependabot, so this is no longer needed.
+#4 dependabot[bot] 2026-12-11T15:22:01Z: Looks like python is no longer being updated by Dependabot, so this is no longer needed.
+#9 dependabot[bot] 2026-12-11T15:22:00Z: Looks like @types/node is no longer being updated by Dependabot, so this is no longer needed.
+#10 dependabot[bot] 2026-12-11T15:22:00Z: Looks like typescript is no longer being updated by Dependabot, so this is no longer needed.
+$ check runs of the CI workflow on the head commit of each open pull request (two runs each: push and pull_request)
+#1 head d4306aa, tested on base 2293fb1: Docker success/success, End-to-end success/success, Python success/success, Security failure/failure, Web success/success
+#3 head 04fce42, tested on base 2293fb1: Docker success/success, End-to-end success/success, Python success/success, Security failure/failure, Web success/success
+#5 head 48f276a, tested on base 2abd684: Docker success/success, End-to-end success/success, Python success/success, Security success/success, Web success/success
+#6 head 09a963f, tested on base 2293fb1: Docker success/success, End-to-end success/success, Python success/success, Security failure/failure, Web success/success
+#7 head 61c5ce6, tested on base 2293fb1: Docker success/success, End-to-end failure/success, Python success/success, Security failure/failure, Web success/success
+#8 head 2625a4c, tested on base 4120732: Docker success/success, End-to-end success/success, Python success/success, Security failure/failure, Web success/success
+$ the failed E2E run of #7 (check run 150070201491), its error annotation, last lines
+      Reading package lists...
+      E: Failed to fetch https://packages.microsoft.com/ubuntu/24.04/prod/dists/noble/InRelease  403  Forbidden [IP: 13.107.246.40 443]
+      E: The repository 'https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease' is no longer signed.
+      Failed to install browsers
+      Error: Installation process exited with code: 100
+      
