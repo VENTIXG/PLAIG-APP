@@ -1,0 +1,260 @@
+# Continuous integration for every push and pull request. It is also the gate of every release: release.yml
+# calls this workflow and publishes nothing unless every job here passes. Nothing is mocked: the Python tests
+# and the end-to-end suite run against real PostgreSQL and Valkey (Redis-compatible) service containers, and
+# the Docker job builds the production images and runs the acceptance test through the web origin.
+# The database password below protects throw-away service containers that exist only inside each job.
+# scripts/ci/step.sh repeats the end of a failing step's output as an annotation on the commit.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  python:
+    name: Python · lint, migrations, tests, dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: academicguard
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: academicguard_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U academicguard -d academicguard_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      AG_TEST_DATABASE_URL: postgresql+psycopg://academicguard:ci-throwaway@localhost:5432/academicguard_test
+      AG_TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: OCR engine with Greek and English data (as in the production image)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+      - name: Install the locked dependencies (all groups)
+        run: scripts/ci/step.sh "uv sync" uv sync --frozen --all-groups
+      - name: Version strings agree
+        run: scripts/ci/step.sh "Version check" python3 scripts/release.py check
+      - name: Lint (ruff)
+        run: scripts/ci/step.sh "ruff" .venv/bin/ruff check .
+      - name: Migrations (upgrade to head, model drift check, downgrade and upgrade again)
+        env:
+          PGPASSWORD: ci-throwaway
+          AG_ENVIRONMENT: test
+          AG_DATABASE_URL: postgresql+psycopg://academicguard:ci-throwaway@localhost:5432/academicguard_mig
+        run: |
+          scripts/ci/step.sh "Migrations" bash -ec '
+            psql -h localhost -U academicguard -d academicguard_test -qc "CREATE DATABASE academicguard_mig"
+            .venv/bin/alembic upgrade head
+            .venv/bin/alembic check
+            .venv/bin/alembic downgrade 0003
+            .venv/bin/alembic upgrade head'
+      - name: Tests (unit and integration; real PostgreSQL, Valkey and Celery)
+        run: scripts/ci/step.sh "pytest" .venv/bin/pytest -q -p no:cacheprovider
+      - name: Dependency vulnerability audit (PyPI advisories, every locked package)
+        run: |
+          uv export --frozen --all-groups --no-hashes --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          scripts/ci/step.sh "pip-audit" uvx --from "pip-audit==2.9.0" pip-audit -r "$RUNNER_TEMP/requirements.txt" \
+            --no-deps --disable-pip --progress-spinner off
+
+  web:
+    name: Web · typecheck, unit tests, production build, dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install the locked dependencies
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "npm ci" npm ci --no-fund
+      - name: Typecheck
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "Typecheck" npm run typecheck
+      - name: Unit tests (Vitest)
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "Vitest" npm test
+      - name: Production build
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "next build" npm run build
+      - name: Dependency vulnerability audit (production dependencies, high and critical)
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "npm audit" npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: End-to-end · Playwright against the real stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: academicguard
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U academicguard -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+      - name: Install the locked Python dependencies
+        run: scripts/ci/step.sh "uv sync" uv sync --frozen --all-groups
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install the locked web dependencies
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "npm ci" npm ci --no-fund
+      - name: The web API types match the backend (npm run gen:api leaves no difference)
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "API types" bash -ec 'npm run gen:api; git diff --exit-code -- lib/api-schema.ts'
+      - name: Install Chromium (full browser and headless shell) with its system libraries
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "Playwright browsers" npx playwright install --with-deps chromium
+      - name: Production build of the web app
+        working-directory: apps/web
+        run: ../../scripts/ci/step.sh "next build" npm run build
+      - name: Throw-away E2E settings
+        run: |
+          {
+            echo "export AG_DATABASE_URL=postgresql+psycopg://academicguard:ci-throwaway@localhost:5432/academicguard_e2e"
+            echo "export AG_REDIS_URL=redis://localhost:6379/5"
+            echo "export AG_STORAGE_ROOT=$GITHUB_WORKSPACE/var/e2e/storage"
+            echo "export AG_AI_MODEL_DIR=$GITHUB_WORKSPACE/var/e2e/models"
+            echo "export AG_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+            echo "export AG_COOKIE_SECURE=false"
+            echo "export AG_JOB_DISPATCH=celery"
+            echo "export AG_AI_REPORT_SUPPRESS_BELOW_PERCENT=50"
+            echo "export AG_LOGIN_MAX_FAILURES_PER_IP=1000"
+            echo "export AG_ALLOW_TEST_FIXTURE_MODELS=true"
+          } > "$RUNNER_TEMP/e2e.env"
+      - name: Playwright (projects desktop, mobile and tablet; Chromium)
+        env:
+          E2E_ENV_FILE: ${{ runner.temp }}/e2e.env
+          E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
+          E2E_PG_ADMIN_URL: postgresql://academicguard:ci-throwaway@localhost:5432/postgres
+        run: scripts/ci/step.sh "Playwright" scripts/e2e.sh
+      - name: Keep the Playwright results and server logs of a failed run (synthetic test data only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            apps/web/test-results
+            ${{ runner.temp }}/e2e-logs
+          retention-days: 7
+
+  docker:
+    name: Docker · release files, production images, Compose acceptance test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Release files (source archive, SBOMs, SHA256SUMS) build and verify
+        run: |
+          python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+          (cd apps/web && npm ci --no-fund --ignore-scripts)
+          scripts/ci/step.sh "Release files" python3 scripts/release.py assets HEAD "$RUNNER_TEMP/release-assets"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum -c SHA256SUMS)
+      - name: Compose configuration (both profiles) and Caddyfile are valid
+        run: |
+          printf 'POSTGRES_PASSWORD=x\nAG_SECRET_KEY=x\n' > "$RUNNER_TEMP/config-check.env"
+          scripts/ci/step.sh "Compose config" bash -ec '
+            docker compose --env-file "$RUNNER_TEMP/config-check.env" config -q
+            docker compose --env-file "$RUNNER_TEMP/config-check.env" -f docker-compose.yml -f docker-compose.institutional.yml config -q
+            docker run --rm -v "$PWD/infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'
+      - name: Build the backend image (with OCR) and the web image
+        run: |
+          scripts/ci/step.sh "Backend image" docker build -f infrastructure/docker/python.Dockerfile -t academicguard-backend:local .
+          scripts/ci/step.sh "Web image" docker build -f infrastructure/docker/web.Dockerfile \
+            --build-arg AG_BUILD_ID="$GITHUB_SHA" -t academicguard-web:local .
+      - name: Python environment for the acceptance test (the project and its dev group, from uv.lock)
+        run: scripts/ci/step.sh "uv sync" uv sync --frozen
+      - name: Throw-away settings for this job
+        run: |
+          python3 -c "import secrets; print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(24)); print('AG_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
+      - name: Acceptance test (scripts/docker_acceptance.sh)
+        run: scripts/ci/step.sh "Docker acceptance" scripts/docker_acceptance.sh "$RUNNER_TEMP/docker-acceptance"
+      - name: Keep the acceptance results and service logs of a failed run (synthetic test data only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-acceptance
+          path: ${{ runner.temp }}/docker-acceptance
+          retention-days: 7
+
+  secrets-scan:
+    name: Security · committed-secret scan of the full history (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          scripts/ci/step.sh "gitleaks" docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git --redact --no-banner --config /repo/.gitleaks.toml /repo

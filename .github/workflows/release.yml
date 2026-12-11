@@ -1,0 +1,151 @@
+# Release: runs when a version tag v<version> (for example v0.9.0) is pushed. It publishes only what passed:
+#   1. the whole CI workflow (lint, tests, E2E, Docker acceptance, secret scan) must pass for the tagged commit;
+#   2. the tag must equal the version in the repository, and its CHANGELOG section must be dated;
+#   3. the images are built once, the Compose acceptance test runs on exactly those images, and only then are
+#      they pushed to the GitHub Container Registry of the repository owner (an existing version is refused);
+#   4. a DRAFT GitHub release is created with the CHANGELOG notes, the source archive, CycloneDX SBOMs and
+#      SHA256SUMS. The owner reviews and publishes it. An existing release is never modified.
+# How to cut a release: docs/GITHUB_RELEASE_GUIDE.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    name: Tag, version and changelog agree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        run: |
+          python3 scripts/release.py check "$GITHUB_REF_NAME"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Images · build, acceptance test, publish
+    needs: [ci, prepare]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend: ${{ steps.publish.outputs.backend }}
+      web: ${{ steps.publish.outputs.web }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Image names (GitHub Container Registry of the repository owner)
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "AG_BACKEND_IMAGE=ghcr.io/$owner/academicguard-backend:$VERSION" >> "$GITHUB_ENV"
+          echo "AG_WEB_IMAGE=ghcr.io/$owner/academicguard-web:$VERSION" >> "$GITHUB_ENV"
+      - name: Sign in to the GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Refuse to replace a published version
+        run: |
+          for image in "$AG_BACKEND_IMAGE" "$AG_WEB_IMAGE"; do
+            if docker manifest inspect "$image" > /dev/null 2>&1; then
+              echo "::error title=Version already published::$image exists; a published version is never replaced"
+              exit 1
+            fi
+          done
+      - name: Build the images
+        run: |
+          labels=(--label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+                  --label "org.opencontainers.image.version=$VERSION"
+                  --label "org.opencontainers.image.revision=$GITHUB_SHA")
+          scripts/ci/step.sh "Backend image" docker build -f infrastructure/docker/python.Dockerfile "${labels[@]}" \
+            --label "org.opencontainers.image.title=AcademicGuard backend" -t "$AG_BACKEND_IMAGE" .
+          scripts/ci/step.sh "Web image" docker build -f infrastructure/docker/web.Dockerfile "${labels[@]}" \
+            --build-arg AG_BUILD_ID="$GITHUB_SHA" --label "org.opencontainers.image.title=AcademicGuard web" \
+            -t "$AG_WEB_IMAGE" .
+      - name: Python environment for the acceptance test (the project and its dev group, from uv.lock)
+        run: |
+          python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+          scripts/ci/step.sh "uv sync" uv sync --frozen
+      - name: Throw-away settings for the acceptance test
+        run: |
+          python3 -c "import secrets; print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(24)); print('AG_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
+      - name: Acceptance test of exactly these images
+        run: scripts/ci/step.sh "Docker acceptance" scripts/docker_acceptance.sh "$RUNNER_TEMP/acceptance"
+      - name: Publish
+        id: publish
+        run: |
+          docker push -q "$AG_BACKEND_IMAGE"
+          docker push -q "$AG_WEB_IMAGE"
+          echo "backend=$(docker inspect --format '{{index .RepoDigests 0}}' "$AG_BACKEND_IMAGE")" >> "$GITHUB_OUTPUT"
+          echo "web=$(docker inspect --format '{{index .RepoDigests 0}}' "$AG_WEB_IMAGE")" >> "$GITHUB_OUTPUT"
+      - name: Keep the acceptance results of a failed run (synthetic test data only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-acceptance
+          path: ${{ runner.temp }}/acceptance
+          retention-days: 7
+
+  release:
+    name: Draft GitHub release
+    needs: [prepare, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BACKEND_IMAGE: ${{ needs.images.outputs.backend }}
+      WEB_IMAGE: ${{ needs.images.outputs.web }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Release files (source archive, SBOMs, SHA256SUMS)
+        run: |
+          python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+          (cd apps/web && npm ci --no-fund --ignore-scripts)
+          python3 scripts/release.py assets HEAD "$RUNNER_TEMP/dist"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS)
+      - name: Release notes
+        run: |
+          python3 scripts/release.py notes "$VERSION" --backend-image "$BACKEND_IMAGE" --web-image "$WEB_IMAGE" \
+            > "$RUNNER_TEMP/notes.md"
+      - name: Create the draft release (fails if a release for this tag exists)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          # 0.x versions are pilot releases; versions with a suffix (1.0.0-rc.1) are release candidates
+          if [[ "$VERSION" == 0.* || "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/dist/* --draft --verify-tag "${prerelease[@]}" \
+            --title "AcademicGuard $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
