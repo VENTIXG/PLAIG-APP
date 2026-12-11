@@ -1,0 +1,21 @@
+# The images were the v0.9.0 images built in this sandbox (INSTALL_OCR=false), pushed to a throw-away local registry:2
+# on 127.0.0.1:5000 to exercise the same steps a server uses with released images. No release exists on GHCR yet.
+# Released-image deployment path (AG_BACKEND_IMAGE / AG_WEB_IMAGE, docker compose pull, up --no-build) with a local registry:2, Fri Dec 11 15:00:59 UTC 2026
+local registry started
+AG_BACKEND_IMAGE=localhost:5000/academicguard-backend:0.9.0 AG_WEB_IMAGE=localhost:5000/academicguard-web:0.9.0
+$ docker compose -p agrel pull
+      1  Image localhost:5000/academicguard-backend:0.9.0 Pulled
+      1  Image localhost:5000/academicguard-web:0.9.0 Pulled
+      1  Image pgvector/pgvector:pg16 Pulled
+      1  Image valkey/valkey:8-alpine Pulled
+$ docker compose -p agrel up -d --no-build
+ready: {"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+api localhost:5000/academicguard-backend:0.9.0
+beat localhost:5000/academicguard-backend:0.9.0
+postgres pgvector/pgvector:pg16
+redis valkey/valkey:8-alpine
+web localhost:5000/academicguard-web:0.9.0
+worker localhost:5000/academicguard-backend:0.9.0
+login page: HTTP 200
+registry removed
+(Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)

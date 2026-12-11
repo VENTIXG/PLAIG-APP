@@ -1,13 +1,15 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/AppShell";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useOnline } from "@/components/Pwa";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { api, ApiError, safeNextPath } from "@/lib/api";
 import { I18nProvider, type Lang, useFormat, useT } from "@/lib/i18n";
-import { LANG_KEY } from "@/lib/session";
+import { usePublicLang } from "@/lib/publicLang";
 import type { LoginResponse } from "@/lib/types";
 
 function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
@@ -15,6 +17,7 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
   const f = useFormat();
   const params = useSearchParams();
   const qc = useQueryClient();
+  const online = useOnline();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,21 +45,7 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
             <Logo className="size-8" />
             <span className="text-lg font-semibold">{t.app.name}</span>
           </div>
-          <div role="group" aria-label={t.app.language} className="flex rounded-md border border-line p-0.5">
-            {(["en", "el"] as Lang[]).map((l) => (
-              <button
-                key={l}
-                type="button"
-                lang={l}
-                aria-pressed={lang === l}
-                aria-label={l === "en" ? "English" : "Ελληνικά"}
-                onClick={() => setLang(l)}
-                className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 text-xs font-semibold ${lang === l ? "bg-sunk text-ink" : "text-ink-3"}`}
-              >
-                {l === "en" ? "EN" : "ΕΛ"}
-              </button>
-            ))}
-          </div>
+          <LanguageToggle lang={lang} setLang={setLang} />
         </div>
         <div className="rounded-[var(--radius-panel)] border border-line bg-surface p-6 shadow-raised">
           <h1 className="text-xl font-semibold">{t.auth.title}</h1>
@@ -71,6 +60,13 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
               {t.auth.signedOut}
             </Notice>
           )}
+          <div role="status" aria-live="polite">
+            {!online && (
+              <Notice tone="warn" className="mt-4">
+                {t.pwa.loginOffline}
+              </Notice>
+            )}
+          </div>
           <form onSubmit={submit} className="mt-5 flex flex-col gap-4" noValidate>
             <Field label={t.auth.email}>
               <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -88,31 +84,15 @@ function LoginForm({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
             </Button>
           </form>
         </div>
-        <p className="mt-4 text-xs text-ink-3">{t.auth.noRegistration}</p>
+        <p className="mt-4 text-xs text-ink-3">{t.auth.forgot}</p>
+        <p className="mt-1.5 text-xs text-ink-3">{t.auth.noRegistration}</p>
       </div>
     </div>
   );
 }
 
 export default function LoginPage() {
-  const [lang, setLangState] = useState<Lang>("en");
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(LANG_KEY);
-      if (saved === "el" || saved === "en") setLangState(saved);
-    } catch {
-      /* storage unavailable */
-    }
-  }, []);
-  const setLang = (l: Lang) => {
-    setLangState(l);
-    document.documentElement.lang = l;
-    try {
-      localStorage.setItem(LANG_KEY, l);
-    } catch {
-      /* storage unavailable */
-    }
-  };
+  const [lang, setLang] = usePublicLang();
   return (
     <I18nProvider lang={lang}>
       <Suspense>

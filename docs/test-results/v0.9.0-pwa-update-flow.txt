@@ -1,0 +1,12 @@
+# PWA update flow on the institutional stack (aginst), Chromium (Playwright 1.63, headless) on http://localhost:3000,
+# 2026-12-11. Signed in, waited for the service worker, rebuilt the web image with another AG_BUILD_ID, recreated the
+# web container, then checked the open tab (scratch script update_flow.mjs).
+[14:59:54] signed in; service worker controls the page; build 445e58a686961563 caches ag-shell-445e58a686961563,ag-static-v1
+[14:59:55] update notice before the rebuild: absent (expected)
+[14:59:55] rebuilding the web image with AG_BUILD_ID=second-build and recreating the web container ...
+[15:00:20] server build now a515e14712d21e70 (changed)
+[15:00:20] update notice shown in the open tab: A new version of AcademicGuard is available. Reload the page when you are ready.
+[15:00:22] after Reload: notice gone | caches ag-static-v1,ag-shell-a515e14712d21e70
+[15:00:22] active service worker script: http://localhost:3000/sw.js?v=a515e14712d21e70
+[15:00:22] RESULT PASS
+UPDATE_FLOW EXIT 0

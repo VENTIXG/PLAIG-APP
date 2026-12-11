@@ -1,5 +1,7 @@
 # Local deployment of the full stack. Secrets come from .env (copy .env.example and fill it in).
 #   docker compose up --build
+# Released images instead of a local build: set AG_BACKEND_IMAGE and AG_WEB_IMAGE in .env (see the release
+# notes), then `docker compose pull` and `docker compose up -d --no-build` (docs/PRODUCTION_DEPLOYMENT.md).
 #   docker compose run --rm api academicguard create-institution --name "..." --slug ...
 #   docker compose run --rm api academicguard create-admin --email ... --institution ... --platform-admin
 name: academicguard
@@ -13,6 +15,14 @@ x-backend-env: &backend-env
   AG_JOB_DISPATCH: celery
   AG_OCR_ENABLED: ${AG_OCR_ENABLED:-true}
   AG_LOG_LEVEL: ${AG_LOG_LEVEL:-INFO}
+  # the storage volume is mounted here: a local-development AG_STORAGE_ROOT in .env must not move the data
+  AG_STORAGE_ROOT: /data/storage
+
+# Every other AG_* setting in .env (upload limits, retention, providers, rate limits, ...; see .env.example)
+# reaches the backend containers through env_file. The values under `environment` above take precedence.
+x-backend-env-file: &backend-env-file
+  - path: .env
+    required: false
 
 services:
   postgres:
@@ -44,7 +54,8 @@ services:
 
   migrate:
     build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
-    image: academicguard-backend:local
+    image: ${AG_BACKEND_IMAGE:-academicguard-backend:local}
+    env_file: *backend-env-file
     environment: *backend-env
     command: ["academicguard", "migrate"]
     depends_on:
@@ -52,8 +63,14 @@ services:
     restart: "no"
 
   api:
-    image: academicguard-backend:local
-    environment: *backend-env
+    image: ${AG_BACKEND_IMAGE:-academicguard-backend:local}
+    env_file: *backend-env-file
+    environment:
+      <<: *backend-env
+      # The web container's /api proxy passes the X-Forwarded-For header it receives (set by Caddy or your
+      # reverse proxy) but adds no address of its own. Uvicorn uses that header only for requests coming from
+      # this Compose network, so sign-in limits and audit IP hashes see the real client, not the web container.
+      FORWARDED_ALLOW_IPS: ${AG_DOCKER_SUBNET:-172.30.255.0/24}
     volumes:
       - storage:/data/storage
     depends_on:
@@ -68,7 +85,8 @@ services:
       retries: 10
 
   worker:
-    image: academicguard-backend:local
+    image: ${AG_BACKEND_IMAGE:-academicguard-backend:local}
+    env_file: *backend-env-file
     environment: *backend-env
     command: ["celery", "-A", "ag_worker.main", "worker", "--loglevel", "INFO", "--concurrency", "${AG_WORKER_CONCURRENCY:-2}", "--queues", "academicguard"]
     volumes:
@@ -78,7 +96,8 @@ services:
       redis: { condition: service_healthy }
 
   beat:
-    image: academicguard-backend:local
+    image: ${AG_BACKEND_IMAGE:-academicguard-backend:local}
+    env_file: *backend-env-file
     environment: *backend-env
     command: ["celery", "-A", "ag_worker.main", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
     depends_on:
@@ -91,11 +110,24 @@ services:
       dockerfile: infrastructure/docker/web.Dockerfile
       args:
         AG_API_ORIGIN: http://api:8000
-    image: academicguard-web:local
+        # largest request body the web proxy passes to the API, in MiB (build time; see .env.example)
+        AG_PROXY_MAX_BODY_MB: ${AG_PROXY_MAX_BODY_MB:-110}
+        # optional build identifier (e.g. the git commit) so open tabs notice a new build of the same version
+        AG_BUILD_ID: ${AG_BUILD_ID:-}
+    image: ${AG_WEB_IMAGE:-academicguard-web:local}
     depends_on:
       api: { condition: service_healthy }
     ports:
       - "127.0.0.1:${AG_WEB_PORT:-3000}:3000"
+
+# A fixed subnet, so that the API can trust forwarded client addresses from this network only (see api).
+# Change AG_DOCKER_SUBNET if it overlaps a network on the host; run a second stack on the same host (e.g. a
+# restore test) with a different value.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${AG_DOCKER_SUBNET:-172.30.255.0/24}
 
 volumes:
   pgdata:

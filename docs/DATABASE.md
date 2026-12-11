@@ -2,10 +2,15 @@
 
 PostgreSQL ≥ 14 (16 in development and Compose). The schema is defined by the SQLAlchemy models in
 `packages/core/ag_core/models.py`. It is created **only** by the Alembic migrations in
-`migrations/versions/`. The current head is `0002`:
+`migrations/versions/`. The current head is `0005`:
 * `0001` is the initial schema, which also seeds the `institution_admin` and `teacher` roles;
-* `20261209_0002_similarity_engine` adds the Phase 2 similarity tables. A test (`test_models_match_migrations`) fails if the
-models and migrations ever diverge.
+* `20261209_0002_similarity_engine` adds the Phase 2 similarity tables;
+* `0003` adds the Phase 3 AI-writing tables;
+* `0004` adds the Phase 4 reporting tables (reviews, review entries, preferences);
+* `20261211_0005_password_reset_tokens` (v0.9.0) adds `password_reset_tokens` and changes no existing table.
+
+A test (`test_models_match_migrations`) fails if the models and migrations ever diverge. The API and the worker
+refuse to report ready (`/ready`) until the database is at `EXPECTED_SCHEMA_REVISION` (`ag_core/services/operations.py`).
 
 ```bash
 .venv/bin/academicguard migrate          # = alembic upgrade head
@@ -18,7 +23,7 @@ open-ended metadata, named constraints (`uq_*`, `fk_*`, `ix_*`, `ck_*`). Deletin
 cascades to every derived row (`ON DELETE CASCADE`); actor references use `SET NULL` so audit
 history survives user deletion.
 
-## 1. Tables (45: 28 from Phase 1, 15 from Phase 2, 2 from Phase 3)
+## 1. Tables (49: 28 from Phase 1, 15 from Phase 2, 2 from Phase 3, 3 from Phase 4, 1 from v0.9.0)
 
 ### Identity and tenancy
 | Table | Key columns | Notes |
@@ -29,6 +34,7 @@ history survives user deletion.
 | `institution_memberships` | user_id, institution_id, role_id, status (`active`/`suspended`) | Unique (user, institution). |
 | `auth_sessions` | token_hash (SHA-256, unique), csrf_token_hash, created_at, last_seen_at, expires_at, revoked_at, ip_hash, user_agent | The raw token exists only in the cookie. |
 | `login_attempts` | email_hash, ip_hash (HMAC), succeeded, attempted_at | Rate limiting; no plaintext email or IP. |
+| `password_reset_tokens` | user_id (CASCADE), token_hash (SHA-256, unique), created_by (SET NULL), created_at, expires_at, used_at | v0.9.0, migration `0005`. Administrator-issued, single-use password-reset links. Only the hash is stored; the token exists only in the link. Issuing a new link deletes the user's unused ones; deleting the user deletes the rows. |
 
 ### Teaching structure
 | Table | Key columns | Notes |

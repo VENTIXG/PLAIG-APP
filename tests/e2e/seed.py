@@ -54,6 +54,35 @@ def _password() -> str:
     return "E2e-" + secrets.token_urlsafe(18)
 
 
+def _big_pdf(path: Path, rng: random.Random, text: str) -> None:
+    """Write a valid PDF of about 12 MB: English text plus one block of incompressible pixels.
+
+    It exercises an upload above the former 10 MB limit of the web proxy (production-readiness
+    audit, finding B1). Every page has a text layer, so no page is sent to OCR.
+    """
+    from PIL import Image
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
+
+    w, h = 1800, 1780  # random RGB pixels do not compress: ~9.6 MB raw, ~12 MB as ASCII85 in the PDF
+    image = ImageReader(Image.frombytes("RGB", (w, h), rng.randbytes(w * h * 3)))
+    words = text.split()
+    lines = [" ".join(words[i:i + 13]) for i in range(0, len(words), 13)]
+    pdf = canvas.Canvas(str(path), pagesize=A4)
+    pdf.setTitle("E2E large appendix (synthetic)")
+    for page, chunk in enumerate((lines[:18], lines[18:])):
+        block = pdf.beginText(40, 800)
+        block.setFont("Helvetica", 10)
+        for line in chunk:
+            block.textLine(line)
+        pdf.drawText(block)
+        if page == 0:
+            pdf.drawImage(image, 40, 40, width=515, height=500)
+        pdf.showPage()
+    pdf.save()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -127,6 +156,9 @@ def main() -> None:
     names["broken"] = "e2e-broken.pdf"
     # pasted text (Greek UI flow)
     names["paste"] = _sentences(rng, 320)
+    # a valid PDF of about 12 MB (above the former 10 MB web-proxy limit)
+    _big_pdf(files / "e2e-large-appendix.pdf", rng, _sentences(rng, 600))
+    names["big"] = "e2e-large-appendix.pdf"
 
     (out / "seed.json").write_text(json.dumps({
         "note": "E2E seed: synthetic accounts and files for a throw-away database. Not real data.",

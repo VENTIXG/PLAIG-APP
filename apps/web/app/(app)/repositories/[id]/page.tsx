@@ -8,7 +8,8 @@ import { ConfirmDialog, useToast } from "@/components/overlay";
 import { Button, Empty, ErrorNote, Facts, Field, Input, Loading, Mono, Notice, PageHeader, Panel, Select, StatusPill, Table, td, th } from "@/components/ui";
 import { api, safeExternalUrl, uploadFile } from "@/lib/api";
 import { fmt, useFormat, useT } from "@/lib/i18n";
-import { useCapabilities } from "@/lib/queries";
+import { exceedsUploadLimit } from "@/lib/files";
+import { useCapabilities, useLimits } from "@/lib/queries";
 import type { JobRef, RepositoryOut, SourceList, SourceOut } from "@/lib/types";
 
 const PAGE = 50;
@@ -238,8 +239,10 @@ function AddSource({ repositoryId, onAdded }: { repositoryId: string; onAdded: (
   const toast = useToast();
   const caps = useCapabilities();
   const urlEnabled = !!caps.data?.find((c) => c.code === "URL_INGESTION_ENABLED")?.available;
+  const maxUpload = useLimits().data?.max_upload_bytes;
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const tooLarge = !!file && exceedsUploadLimit(file.size, maxUpload);
   const [meta, setMeta] = useState({ title: "", author: "", url: "", publication_date: "", license: "", original_language: "" });
   const [sent, setSent] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -255,7 +258,7 @@ function AddSource({ repositoryId, onAdded }: { repositoryId: string; onAdded: (
   });
 
   async function submit() {
-    if (!file) return;
+    if (!file || tooLarge) return;
     setBusy(true);
     setError(null);
     try {
@@ -292,6 +295,11 @@ function AddSource({ repositoryId, onAdded }: { repositoryId: string; onAdded: (
                 {file.name} · <span className="tabular text-ink-3">{f.bytes(file.size)}</span>
               </p>
             )}
+            {file && tooLarge && (
+              <p role="alert" className="mt-1 text-sm font-medium text-danger">
+                {fmt(t.wizard.tooLarge, { size: f.bytes(file.size), max: f.bytes(maxUpload ?? 0) })}
+              </p>
+            )}
           </div>
           <Field label={t.repos.sourceTitle} optional>
             <Input value={meta.title} maxLength={500} onChange={(e) => setMeta({ ...meta, title: e.target.value })} />
@@ -320,7 +328,7 @@ function AddSource({ repositoryId, onAdded }: { repositoryId: string; onAdded: (
           {sent != null && file && <progress className="h-1.5 w-full accent-[var(--accent)]" value={sent} max={file.size} aria-label={t.wizard.uploading} />}
           {error != null && <ErrorNote error={error} />}
           <div>
-            <Button type="submit" variant="primary" disabled={!file} loading={busy}>
+            <Button type="submit" variant="primary" disabled={!file || tooLarge} loading={busy}>
               {t.repos.upload}
             </Button>
           </div>

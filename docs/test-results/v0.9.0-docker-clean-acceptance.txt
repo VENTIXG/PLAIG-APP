@@ -1,0 +1,139 @@
+# Clean installation of the v0.9.0 images with scripts/docker_acceptance.sh, the script CI and the release workflow run.
+# Runs 1-3 failed in the script's own Python environment (a defect in this work, see BUGS_AND_FIXES.md); run 4 is the
+# result for the final script. (Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)
+
+######## run 1: the script used the system python3 (no httpx)
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 14:54:34 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ scripts/docker_acceptance.sh OUT
+== images: academicguard-backend:local academicguard-web:local
+== GET /health
+{"status":"ok"}
+== GET /ready
+{"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+== GET http://localhost:3000/login security headers
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-sr
+== no secret material inside the backend image
+none
+== scripts/acceptance_test.py through the web origin
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/162116567251/scratchpad/upg-new/scripts/acceptance_test.py", line 33, in <module>
+    import httpx
+ModuleNotFoundError: No module named 'httpx'
+EXIT 1
+$ docker volume ls | grep agci   (removed afterwards)
+(none)
+
+######## run 2: after `uv sync --frozen --no-dev` (httpx is a dev dependency)
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 14:56:21 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ AG_ACCEPTANCE_PYTHON=python3 scripts/docker_acceptance.sh OUT   (python3 here has no httpx: must stop before starting anything)
+python3 cannot import httpx: run 'uv sync --frozen --no-dev' first, or set AG_ACCEPTANCE_PYTHON
+EXIT 2
+$ uv sync --frozen --no-dev   (as the CI docker job does)
+ + wcwidth==0.9.6
+ + websockets==17.4
+EXIT 0
+$ scripts/docker_acceptance.sh OUT
+.venv/bin/python cannot import httpx: run 'uv sync --frozen --no-dev' first, or set AG_ACCEPTANCE_PYTHON
+EXIT 2
+$ docker volume ls | grep agci   (removed afterwards)
+(none)
+
+######## run 3: after `uv sync --frozen --only-group dev` (the project's packages missing)
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 14:56:47 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ AG_ACCEPTANCE_PYTHON=python3 scripts/docker_acceptance.sh OUT   (python3 here has no httpx: must stop before starting anything)
+python3 cannot import httpx: run 'uv sync --frozen --only-group dev' first, or set AG_ACCEPTANCE_PYTHON
+EXIT 2
+$ uv sync --frozen --only-group dev   (as the CI docker job does)
+ + ruff==0.17.6
+ + typing-extensions==4.16.0
+EXIT 0
+$ scripts/docker_acceptance.sh OUT
+== images: academicguard-backend:local academicguard-web:local
+== GET /health
+{"status":"ok"}
+== GET /ready
+{"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+== GET http://localhost:3000/login security headers
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-sr
+== no secret material inside the backend image
+none
+== scripts/acceptance_test.py through the web origin
+ 1 PASS start and health
+ 2 PASS create administrator
+ 3 PASS create teacher
+ 4 PASS create classroom
+ 5 PASS create assignment
+ 6 PASS upload reference documents
+ 7 PASS index source repository
+ 8 PASS upload Greek submission
+ 9 PASS extract text
+10 PASS similarity analysis
+11 PASS verify matching intervals
+12 PASS inspect matching source
+13 PASS apply exclusion
+14 PASS verify recalculated similarity
+15 PASS AI analysis / unavailable state
+17 PASS integrity report
+18 FAIL export PDF/CSV/JSON and compare with stored values
+EXIT 1
+$ docker volume ls | grep agci   (removed afterwards)
+(none)
+
+######## run 4: after `uv sync --frozen`, the command both workflows now use
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 14:58:03 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ AG_ACCEPTANCE_PYTHON=python3 scripts/docker_acceptance.sh OUT   (python3 here lacks httpx and the project: must stop before starting anything)
+python3 cannot import httpx and ag_docproc: run 'uv sync --frozen' first, or set AG_ACCEPTANCE_PYTHON
+EXIT 2
+$ uv sync --frozen   (as the CI docker job does)
+ + wcwidth==0.9.6
+ + websockets==17.4
+EXIT 0
+$ scripts/docker_acceptance.sh OUT
+== images: academicguard-backend:local academicguard-web:local
+== GET /health
+{"status":"ok"}
+== GET /ready
+{"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+== GET http://localhost:3000/login security headers
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-sr
+== no secret material inside the backend image
+none
+== scripts/acceptance_test.py through the web origin
+ 1 PASS start and health
+ 2 PASS create administrator
+ 3 PASS create teacher
+ 4 PASS create classroom
+ 5 PASS create assignment
+ 6 PASS upload reference documents
+ 7 PASS index source repository
+ 8 PASS upload Greek submission
+ 9 PASS extract text
+10 PASS similarity analysis
+11 PASS verify matching intervals
+12 PASS inspect matching source
+13 PASS apply exclusion
+14 PASS verify recalculated similarity
+15 PASS AI analysis / unavailable state
+17 PASS integrity report
+18 PASS export PDF/CSV/JSON and compare with stored values
+20 PASS restart application
+21 PASS verify persistence
+22 PASS unauthorized access
+23 PASS delete submission
+24 PASS verify deletion
+EXIT 0
+$ docker volume ls | grep agci   (removed afterwards)
+(none)

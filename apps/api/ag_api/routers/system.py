@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import redis
+from ag_core import __version__
 from ag_core.authz import Principal, require_platform_admin
 from ag_core.config import get_settings
 from ag_core.services import operations
@@ -46,6 +47,20 @@ def health(response: Response, db: Session = Depends(get_db)):
 def capabilities(db: Session = Depends(get_db), _principal: Principal = Depends(current_principal)):
     """What this installation can actually do. Unavailable engines are reported explicitly."""
     return capabilities_dict(db)
+
+
+@router.get("/about", response_model=schemas.AboutOut)
+def about(_principal: Principal = Depends(current_principal)):
+    """Server version, for signed-in users (support and update checks). The public health check has none."""
+    return schemas.AboutOut(version=__version__)
+
+
+@router.get("/limits", response_model=schemas.LimitsOut)
+def limits(_principal: Principal = Depends(current_principal)):
+    """Upload and input limits, so the web client can refuse an oversized file before uploading it."""
+    s = get_settings()
+    return schemas.LimitsOut(max_upload_bytes=s.max_upload_bytes, max_paste_chars=s.max_paste_chars,
+                             min_document_words=s.min_document_words)
 
 
 @router.get("/operations")

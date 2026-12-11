@@ -1,7 +1,7 @@
 # Instructions for contributors and AI agents (all phases)
 
 These rules persist across all five phases. Read docs/PHASE_1_HANDOFF.md and the latest phase
-handoff before changing anything.
+handoff before changing anything; since version 0.9.0, also docs/FINAL_PROJECT_STATUS.md.
 
 ## Non-negotiable rules
 
@@ -49,6 +49,9 @@ handoff before changing anything.
 * Tests: `.venv/bin/pytest -q` (needs PostgreSQL `academicguard_test` and Redis) and
   `cd apps/web && npm test`. New behaviour requires tests, including Greek cases where text is involved.
 * Secrets: never commit `.env`; `AG_SECRET_KEY` is mandatory outside tests; no default passwords anywhere.
+* Versions and releases: one version everywhere (`python3 scripts/release.py check` must pass); a release is
+  made only by pushing a `v<version>` tag, after which the release workflow tests and publishes it
+  (docs/GITHUB_RELEASE_GUIDE.md).
 
 ## Useful commands
 
@@ -57,6 +60,8 @@ handoff before changing anything.
 .venv/bin/uvicorn ag_api.main:create_app --factory --reload
 .venv/bin/celery -A ag_worker.main worker --loglevel INFO
 .venv/bin/alembic check
+python3 scripts/release.py check            # versions and CHANGELOG agree
+scripts/docker_acceptance.sh OUT_DIR        # Compose acceptance test on built images (needs .env; as in CI)
 ```
 
 Environment note for cloud sandboxes: uv may need `UV_SYSTEM_CERTS=1` behind a TLS-intercepting proxy.

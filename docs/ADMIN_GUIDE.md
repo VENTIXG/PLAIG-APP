@@ -13,6 +13,27 @@ Installation: docs/INSTALLATION.md. Backups: docs/BACKUP_RESTORE.md. Problems: d
 Accounts are created only by administrators (UI or `academicguard create-admin`); there is no public
 registration and no default password.
 
+### Forgotten passwords
+
+AcademicGuard sends no e-mail. When someone forgets a password, an administrator creates a **single-use
+password-reset link** and passes it on through a channel they would trust with a temporary password:
+
+* **Institution or platform administrator:** Admin > Users > the member's row > *Reset password* > *Create
+  link*, then *Copy*. An institution administrator can do this for members who belong only to institutions
+  they administer; a platform administrator can do it for any account, including other platform
+  administrators. Your own password is changed under Settings, not with a link.
+* **Server operator** (for example when no administrator can sign in):
+
+```bash
+docker compose run --rm api academicguard reset-password --email person@example.org --base-url https://integrity.example.org
+```
+
+The link opens `/reset-password`, where the person chooses a new password. It works once, expires after
+`AG_PASSWORD_RESET_TTL_HOURS` (default 24), and a newer link replaces an older one. Setting the new password
+signs the account out on every device and clears the failed sign-in counter. A deactivated account must be
+reactivated before a link can be created, and a link stops working if the account is deactivated. Creating
+and using a link are recorded in the audit log.
+
 ## 2. Command-line tasks
 
 ```bash
@@ -22,6 +43,8 @@ docker compose run --rm api academicguard <command>     # or .venv/bin/academicg
 |---|---|
 | `migrate` | Apply schema migrations (the Compose `migrate` service runs it on start) |
 | `create-institution`, `create-admin` | Bootstrap |
+| `reset-password --email … [--base-url …]` | Single-use password-reset link for any account (above) |
+| `--version` | The installed version (the same as Settings > App on this device > Versions) |
 | `recover-jobs` | Re-queue jobs left by stopped workers (run after restarts and restores; beat also does this) |
 | `apply-retention`, `purge-storage` | Retention (also hourly via beat) and orphan-file cleanup |
 | `delete-document <id>` | Operator deletion (data-subject request; re-applying deletions after a restore) |

@@ -1,0 +1,85 @@
+# Upgrade test: Phase 5 installation (commit 3e0231e) -> v0.9.0 working tree, same volumes
+# Fri Dec 11 13:18:52 UTC 2026  images built with --build-arg INSTALL_OCR=false (Debian mirrors are not reachable from this sandbox)
+[13:18:52] build Phase 5 images
+[13:20:06] $ docker compose -p agupg up -d   (Phase 5 compose file)
+[13:20:40] Phase 5 stack ready: {"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+[13:20:40] $ scripts/acceptance_test.py --keep --state STATE   (creates accounts, documents, analyses, reports; stops before deletions)
+21 PASS verify persistence
+22 PASS unauthorized access
+(the run's JSON output: all_passed=true, 20 steps: 1:PASS 2:PASS 3:PASS 4:PASS 5:PASS 6:PASS 7:PASS 8:PASS 9:PASS 10:PASS 11:PASS 12:PASS 13:PASS 14:PASS 15:PASS 17:PASS 18:PASS 20:PASS 21:PASS 22:PASS)
+[13:21:03] build v0.9.0 images
+[13:21:57] $ docker compose -p agupg up -d   (v0.9.0 compose file, WITHOUT down first)
+service "migrate" didn't complete successfully: exit 1
+exit 1
+[13:22:09] $ docker compose -p agupg down   (no -v: volumes kept)
+[13:22:10] $ docker compose -p agupg up -d
+exit 0
+[13:22:30] $ docker compose -p agupg logs migrate | grep 0005
+Running upgrade 0004 -> 0005, password reset tokens (production-readiness audit
+[13:22:30] GET /ready: {"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+[13:22:30] $ docker compose -p agupg run --rm -T api academicguard --version
+academicguard 0.9.0
+[13:22:33] network: 172.30.255.0/24
+[13:22:33] $ scripts/acceptance_test.py --verify-state STATE   (data created before the upgrade)
+{"report_identical": true, "text_identical": true, "original_identical": true, "export_matches_stored": true}
+[13:22:34] $ docker compose -p agupg down -v
+
+(Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)
+
+# Reproduction of the failed in-place upgrade (B11): Phase 5 stack running, then `docker compose up -d` with the
+# v0.9.0 files and no `down` first; project agrepro, scratch script repro_migrate.sh, 2026-12-11
+phase5 ready: {"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+phase5 network: 172.18.0.0/16
+$ docker compose -p agrepro up -d   (v0.9.0 files, no down first)
+service "migrate" didn't complete successfully: exit 1
+exit 1
+$ docker compose -p agrepro ps -a
+SERVICE    STATUS
+api        Created
+beat       Created
+migrate    Exited (1) Less than a second ago
+postgres   Up 8 seconds (healthy)
+redis      Up 8 seconds (healthy)
+web        Created
+worker     Created
+$ docker compose -p agrepro logs migrate (last 25 lines)
+migrate-1  | │ /opt/venv/lib/python3.12/site-packages/psycopg/connection.py:100 in connect  │
+migrate-1  | │                                                                              │
+migrate-1  | │    97 │   │   params = cls._get_connection_params(conninfo, **kwargs)        │
+migrate-1  | │    98 │   │   timeout = timeout_from_conninfo(params)                        │
+migrate-1  | │    99 │   │   rv = None                                                      │
+migrate-1  | │ ❱ 100 │   │   attempts = conninfo_attempts(params)                           │
+migrate-1  | │   101 │   │   conn_errors: list[tuple[e.Error, str]] = []                    │
+migrate-1  | │   102 │   │   for attempt in attempts:                                       │
+migrate-1  | │   103 │   │   │   tdescr = (attempt.get("host"), attempt.get("port"),        │
+migrate-1  | │       attempt.get("hostaddr"))                                               │
+migrate-1  | │                                                                              │
+migrate-1  | │ /opt/venv/lib/python3.12/site-packages/psycopg/_conninfo_attempts.py:55 in   │
+migrate-1  | │ conninfo_attempts                                                            │
+migrate-1  | │                                                                              │
+migrate-1  | │    52 │   if not attempts:                                                   │
+migrate-1  | │    53 │   │   assert last_exc                                                │
+migrate-1  | │    54 │   │   # We couldn't resolve anything                                 │
+migrate-1  | │ ❱  55 │   │   raise last_exc                                                 │
+migrate-1  | │    56 │                                                                      │
+migrate-1  | │    57 │   if get_param(params, "load_balance_hosts") == "random":            │
+migrate-1  | │    58 │   │   shuffle(attempts)                                              │
+migrate-1  | ╰────────────────────────────────────────────────────────────────────
+migrate-1  | OperationalError: (psycopg.OperationalError) failed to resolve host 'postgres':
+migrate-1  | [Errno -2] Name or service not known
+migrate-1  | (Background on this error at: https://sqlalche.me/e/21/e3q8)
+network now: 172.30.255.0/24
+cleaned
+
+# Minimal check (two containers, no AcademicGuard code): does Compose keep the service-name alias of a container it
+# does not recreate when it recreates the network because the IPAM subnet changed? (scratch script netalias.sh)
+== v1: default network, no IPAM settings
+b resolves a: RESOLVED
+a: netalias_default aliases=[netalias-a-1 a] dns=[netalias-a-1 a 402127c4bc6d]
+== v2: same services, default network gets ipam.config.subnet; b's environment changes, a is unchanged
+b resolves a: NOT_RESOLVED
+a: netalias_default aliases=[] dns=[netalias-a-1 402127c4bc6d]
+b: netalias_default aliases=[netalias-b-1 b] dns=[netalias-b-1 b a828f94ac869]
+cleaned
+Docker Compose version v5.7.1
+Docker Engine 29.9.3

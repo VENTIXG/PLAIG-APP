@@ -99,6 +99,20 @@ def list_members(db: Session, actor: Principal, institution_id: uuid.UUID) -> li
         InstitutionMembership.institution_id == institution_id)).scalars())
 
 
+def get_membership(db: Session, actor: Principal, institution_id: uuid.UUID,
+                   user_id: uuid.UUID) -> InstitutionMembership:
+    """The membership of ``user_id`` in ``institution_id``, for an administrator of that institution (or a
+    platform admin). Checked before any change, so nothing is modified for a user outside that institution."""
+    if not actor.is_platform_admin:
+        require_institution_admin(actor, institution_id)
+    m = db.execute(select(InstitutionMembership).where(
+        InstitutionMembership.institution_id == institution_id, InstitutionMembership.user_id == user_id)
+    ).scalar_one_or_none()
+    if m is None:
+        raise NotFound("Membership not found")
+    return m
+
+
 def set_user_active(db: Session, actor: Principal, user_id: uuid.UUID, active: bool,
                     institution_id: uuid.UUID | None = None) -> User:
     """Deactivate/reactivate an account. Institution admins may only act on users whose

@@ -1,0 +1,33 @@
+# Dependabot version updates: weekly pull requests for the locked dependencies. Every pull request runs the
+# full CI (tests, E2E, Docker acceptance) before it can be merged; nothing is merged automatically.
+# Security updates for known vulnerabilities additionally need "Dependabot security updates" enabled in the
+# repository settings (docs/GITHUB_RELEASE_GUIDE.md).
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /infrastructure/docker
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,0 +1,23 @@
+$ npm run typecheck
+
+> @academicguard/web@0.1.0 typecheck
+> tsc --noEmit
+
+EXIT 0
+$ npm test
+> vitest run
+
+
+ RUN  v5.1.2 /home/user/PLAIG-APP/apps/web
+
+
+ Test Files  7 passed (7)
+      Tests  43 passed (43)
+   Start at  12:10:05
+   Duration  5.77s (environment 60%, transform 19%, import 18%, tests 3%)
+
+Environment  jsdom was created 7 times · 5.39s total, 60% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+EXIT 0

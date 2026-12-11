@@ -3,12 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
+  AboutOut,
   AiWritingResultList,
   AiWritingResultOut,
   AnalysesOut,
   AssignmentOut,
   BlockOut,
   CapabilityOut,
+  LimitsOut,
   ClassroomOut,
   CoverageStatus,
   DocumentList,
@@ -91,6 +93,16 @@ export function useSubmissions(assignmentId: string | undefined) {
 
 export function useRepositories() {
   return useQuery({ queryKey: ["repositories"], queryFn: () => api<RepositoryList>("/repositories") });
+}
+
+/** Upload and input limits of this installation (files above max_upload_bytes are refused before upload). */
+export function useLimits() {
+  return useQuery({ queryKey: ["limits"], queryFn: () => api<LimitsOut>("/system/limits"), staleTime: 10 * 60_000 });
+}
+
+/** The server's version (signed-in users only; the public health check exposes no version). */
+export function useServerAbout() {
+  return useQuery({ queryKey: ["about"], queryFn: () => api<AboutOut>("/system/about"), staleTime: 10 * 60_000 });
 }
 
 export function useCapabilities() {

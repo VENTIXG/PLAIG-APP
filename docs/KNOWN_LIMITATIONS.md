@@ -1,4 +1,4 @@
-# Known limitations (final, Phase 5)
+# Known limitations (version 0.9.0)
 
 Grouped by area. Each is either measured, tested or a design boundary; none is hidden by a placeholder value.
 
@@ -39,7 +39,7 @@ Grouped by area. Each is either measured, tested or a design boundary; none is h
 12. OCR quality depends on Tesseract; the Docker image could not be built with OCR in the development sandbox
     (apt mirror blocked), so OCR in the container image is untested there (native OCR is tested).
 13. No pixel-accurate PDF rendering in the viewer: highlights are on extracted text.
-14. Limits: 100 MB per file, 800 pages, extraction 300 CPU-s / 600 s wall / 2 GB memory (configurable).
+14. Limits: 100 MiB per file, 800 pages, extraction 300 CPU-s / 600 s wall / 2 GB memory (configurable).
 
 ## Platform
 
@@ -48,7 +48,19 @@ Grouped by area. Each is either measured, tested or a design boundary; none is h
 17. The extraction sandbox uses resource limits and a separate process, not namespaces/seccomp.
 18. MinHash signatures are computed in pure Python (~0.85 s of the 3.3 s total for a 30,000-word document);
     acceptable at measured scales, a candidate for a native implementation.
-19. Accessibility follows WCAG 2.2 AA practices; there is no automated accessibility scanner and no formal audit or certification.
+19. Accessibility follows WCAG 2.2 AA practices and every page passes the automated axe-core rules (since
+    0.9.0); there has been no test with screen readers or with users with disabilities, and no formal audit
+    or certification.
 20. No compliance claim of any kind (GDPR, EU AI Act); see PRIVACY.md §6 for the legal review list.
 21. Deletion does not reach backups already taken (BACKUP_RESTORE.md §4).
 22. The repository has no licence chosen yet.
+23. Browsers and devices: the automated tests run in Chromium only (desktop, and phone and tablet viewports by
+    emulation). Firefox, Safari/WebKit, Edge and real phones and tablets were not tested
+    (CROSS_PLATFORM_INSTALLATION.md §C).
+24. Installable web app: installation needs HTTPS with a trusted certificate; Firefox on the desktop may not
+    offer it; on iPhone and iPad the installed app has its own sign-in. Nothing works offline except the
+    offline page, by design (analyses need the server).
+25. Password recovery uses links created by administrators; no e-mail is sent and there is no self-service.
+26. Published container images are linux/amd64 only; there are no native desktop or mobile packages.
+27. The release workflow runs for the first time when the owner pushes the first version tag
+    (GITHUB_RELEASE_GUIDE.md).

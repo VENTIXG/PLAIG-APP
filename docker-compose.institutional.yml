@@ -28,6 +28,7 @@ services:
     image: caddy:2-alpine
     environment:
       AG_PUBLIC_HOST: ${AG_PUBLIC_HOST:-localhost}
+      AG_PROXY_MAX_BODY_MB: ${AG_PROXY_MAX_BODY_MB:-110}
     volumes:
       - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

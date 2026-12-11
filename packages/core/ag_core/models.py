@@ -218,6 +218,20 @@ class LoginAttempt(Base):
     )
 
 
+class PasswordResetToken(Base):
+    """A single-use password-reset link issued by an administrator or the operator CLI (no e-mail is sent).
+    Only the SHA-256 hash of the token is stored; a new link replaces any unused one for the same user."""
+
+    __tablename__ = "password_reset_tokens"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _ts()
+    expires_at: Mapped[datetime] = _ts(default_now=False)
+    used_at: Mapped[datetime | None] = _ts(nullable=True, default_now=False)
+
+
 # --------------------------------------------------------------------------- teaching structure
 
 

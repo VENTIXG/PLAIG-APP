@@ -1,5 +1,9 @@
 // GENERATED FILE — do not edit. Source: the backend OpenAPI document (apps/api).
-// Regenerate with: npm run gen:api (see docs/FRONTEND.md). API version 0.1.0.
+// Regenerate with: npm run gen:api (see docs/FRONTEND.md). API version 0.9.0.
+
+export interface AboutOut {
+  version: string;
+}
 
 export interface AiWindowOut {
   seq: number;
@@ -313,6 +317,12 @@ export interface LanguageOut {
   method: string;
 }
 
+export interface LimitsOut {
+  max_upload_bytes: number;
+  max_paste_chars: number;
+  min_document_words: number;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -408,6 +418,16 @@ export interface OverviewOut {
   repositories: Record<string, number>;
   recent_documents: Array<OverviewDocument>;
   capabilities: Array<OverviewCapability>;
+}
+
+export interface PasswordResetLinkOut {
+  token: string;
+  expires_at: string;
+}
+
+export interface PasswordResetRequest {
+  token: string;
+  new_password: string;
 }
 
 export interface PasteRequest {

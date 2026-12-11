@@ -1,12 +1,15 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Download } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/overlay";
+import { useInstallState, useStandalone } from "@/components/Pwa";
 import { Button, Checkbox, ErrorNote, Facts, Field, Input, Loading, Notice, PageHeader, Panel, Pill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { type Lang, useT } from "@/lib/i18n";
-import { useCapabilities, useCoverage, useRepositories } from "@/lib/queries";
+import { APP_VERSION, installPlatform, installStore } from "@/lib/pwa";
+import { useCapabilities, useCoverage, useRepositories, useServerAbout } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import type { MeOut, PreferencesOut } from "@/lib/types";
 
@@ -62,8 +65,76 @@ export default function SettingsPage() {
           <p className="text-sm text-ink-3">{t.settings.notificationsNone}</p>
         </Panel>
         <ProvidersPanel admin={perms.isAnyAdmin} />
+        <AppPanel />
       </div>
     </>
+  );
+}
+
+const noSubscribe = () => () => undefined;
+
+/** Installing the interface as an app, the versions in use, and what is kept on this device. */
+function AppPanel() {
+  const t = useT();
+  const about = useServerAbout();
+  const standalone = useStandalone();
+  const { canPrompt, installedNow } = useInstallState();
+  const [outcome, setOutcome] = useState<"accepted" | "dismissed" | "unavailable" | null>(null);
+  const platform = useSyncExternalStore(
+    noSubscribe,
+    () => installPlatform(navigator.userAgent, navigator.maxTouchPoints),
+    () => "other" as const,
+  );
+  const how = {
+    ios: t.pwa.howIos,
+    "safari-mac": t.pwa.howSafariMac,
+    chromium: t.pwa.howChromium,
+    "firefox-desktop": t.pwa.howFirefoxDesktop,
+    "firefox-android": t.pwa.howFirefoxAndroid,
+    other: t.pwa.howOther,
+  }[platform];
+  return (
+    <Panel title={t.pwa.panel} className="lg:col-span-2">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-3 text-sm">
+          {standalone ? (
+            <p className="text-ink">{t.pwa.installed}</p>
+          ) : installedNow || outcome === "accepted" ? (
+            <p role="status" className="text-ink">
+              {t.pwa.installedNow}
+            </p>
+          ) : (
+            <>
+              <p className="max-w-[65ch] text-ink-2">{t.pwa.intro}</p>
+              {canPrompt ? (
+                <div>
+                  <Button variant="primary" icon={<Download aria-hidden className="size-4" />} onClick={() => void installStore.prompt().then(setOutcome)}>
+                    {t.pwa.install}
+                  </Button>
+                </div>
+              ) : (
+                <p className="max-w-[65ch] text-ink-2">{how}</p>
+              )}
+              {outcome === "dismissed" && (
+                <p role="status" className="text-ink-3">
+                  {t.pwa.dismissed}
+                </p>
+              )}
+            </>
+          )}
+          <p className="max-w-[65ch] text-xs text-ink-3">{t.pwa.deviceData}</p>
+        </div>
+        <div>
+          <h3 className="mb-2 text-[0.8125rem] font-medium text-ink-2">{t.pwa.versions}</h3>
+          <Facts
+            items={[
+              [t.pwa.webVersion, APP_VERSION],
+              [t.pwa.serverVersion, about.data?.version ?? (about.isError ? "—" : "…")],
+            ]}
+          />
+        </div>
+      </div>
+    </Panel>
   );
 }
 

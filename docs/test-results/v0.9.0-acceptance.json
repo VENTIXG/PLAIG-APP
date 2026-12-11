@@ -1,0 +1,277 @@
+{
+  "base": "http://localhost:3000",
+  "expected": {
+    "total_words": 81,
+    "matched_words": 42
+  },
+  "steps": [
+    {
+      "step": 1,
+      "name": "start and health",
+      "outcome": "PASS",
+      "detail": {
+        "health": {
+          "status": "ok",
+          "components": {
+            "database": "ok",
+            "broker": "ok",
+            "storage": "ok"
+          }
+        }
+      },
+      "seconds": 0.03
+    },
+    {
+      "step": 2,
+      "name": "create administrator",
+      "outcome": "PASS",
+      "detail": {
+        "institution_created": "institution created",
+        "admin_role": "institution_admin"
+      },
+      "seconds": 14.25
+    },
+    {
+      "step": 3,
+      "name": "create teacher",
+      "outcome": "PASS",
+      "detail": {
+        "role": "teacher",
+        "status": "active"
+      },
+      "seconds": 0.2
+    },
+    {
+      "step": 4,
+      "name": "create classroom",
+      "outcome": "PASS",
+      "detail": {
+        "classroom": "Ιστορία Γ1"
+      },
+      "seconds": 0.02
+    },
+    {
+      "step": 5,
+      "name": "create assignment",
+      "outcome": "PASS",
+      "detail": {
+        "assignment": "Τοπική ιστορία"
+      },
+      "seconds": 0.02
+    },
+    {
+      "step": 6,
+      "name": "upload reference documents",
+      "outcome": "PASS",
+      "detail": {
+        "sources_uploaded": 2
+      },
+      "seconds": 0.27
+    },
+    {
+      "step": 7,
+      "name": "index source repository",
+      "outcome": "PASS",
+      "detail": {
+        "indexing_status": [
+          "indexed",
+          "indexed"
+        ]
+      },
+      "seconds": 1.06
+    },
+    {
+      "step": 8,
+      "name": "upload Greek submission",
+      "outcome": "PASS",
+      "detail": {
+        "assignment_linked": true
+      },
+      "seconds": 0.04
+    },
+    {
+      "step": 9,
+      "name": "extract text",
+      "outcome": "PASS",
+      "detail": {
+        "text_identical": true,
+        "word_count": 81,
+        "language": "el"
+      },
+      "seconds": 1.08
+    },
+    {
+      "step": 10,
+      "name": "similarity analysis",
+      "outcome": "PASS",
+      "detail": {
+        "status": "COMPLETED",
+        "engine_version": "ag-similarity-2.0"
+      },
+      "seconds": 1.09
+    },
+    {
+      "step": 11,
+      "name": "verify matching intervals",
+      "outcome": "PASS",
+      "detail": {
+        "matched_words": 42,
+        "eligible_words": 81,
+        "filtered_similarity": 51.85,
+        "offsets": [
+          [
+            83,
+            208
+          ],
+          [
+            286,
+            406
+          ]
+        ]
+      },
+      "seconds": 0.03
+    },
+    {
+      "step": 12,
+      "name": "inspect matching source",
+      "outcome": "PASS",
+      "detail": {
+        "source_title": "Πηγή S1",
+        "source_passage_matches": true
+      },
+      "seconds": 0.02
+    },
+    {
+      "step": 13,
+      "name": "apply exclusion",
+      "outcome": "PASS",
+      "detail": {
+        "revision": 2
+      },
+      "seconds": 0.02
+    },
+    {
+      "step": 14,
+      "name": "verify recalculated similarity",
+      "outcome": "PASS",
+      "detail": {
+        "filtered_similarity": 28.4,
+        "raw_similarity": 51.85
+      },
+      "seconds": 0.0
+    },
+    {
+      "step": 15,
+      "name": "AI analysis / unavailable state",
+      "outcome": "PASS",
+      "detail": {
+        "validated_model": false,
+        "status": "model_unavailable",
+        "reason_code": "NO_VALIDATED_MODEL",
+        "summary": null
+      },
+      "seconds": 0.36
+    },
+    {
+      "step": 17,
+      "name": "integrity report",
+      "outcome": "PASS",
+      "detail": {
+        "zero_width_reported": true
+      },
+      "seconds": 0.08
+    },
+    {
+      "step": 18,
+      "name": "export PDF/CSV/JSON and compare with stored values",
+      "outcome": "PASS",
+      "detail": {
+        "checks": {
+          "json_filtered": true,
+          "json_raw": true,
+          "json_words": true,
+          "json_ai_null": true,
+          "csv_filtered": true,
+          "pdf_filtered": true,
+          "pdf_greek_title": true
+        },
+        "bytes": {
+          "json": 9440,
+          "csv": 1644,
+          "pdf": 50864
+        }
+      },
+      "seconds": 3.47
+    },
+    {
+      "step": 20,
+      "name": "restart application",
+      "outcome": "PASS",
+      "detail": {
+        "health_after_restart": {
+          "status": "ok",
+          "components": {
+            "database": "ok",
+            "broker": "ok",
+            "storage": "ok"
+          }
+        }
+      },
+      "seconds": 5.35
+    },
+    {
+      "step": 21,
+      "name": "verify persistence",
+      "outcome": "PASS",
+      "detail": {
+        "report_identical": true,
+        "text_identical": true,
+        "session_survived": true
+      },
+      "seconds": 0.21
+    },
+    {
+      "step": 22,
+      "name": "unauthorized access",
+      "outcome": "PASS",
+      "detail": {
+        "anonymous": 401,
+        "other_institution": {
+          "/documents/ea52f8de-441c-4953-8bf7-c40f84a9359a": 404,
+          "/documents/ea52f8de-441c-4953-8bf7-c40f84a9359a/text": 404,
+          "/similarity/runs/2203aa7d-7e0c-493f-b3e0-550b0be5dd72": 404,
+          "/documents/ea52f8de-441c-4953-8bf7-c40f84a9359a/export?format=json": 404,
+          "/sources/09f60175-fbca-4068-b780-4888871f2441": 404,
+          "/repositories/efe7a499-aa3e-4f5e-b8d9-7cd89f186ed0": 404
+        },
+        "other_search_total": 0
+      },
+      "seconds": 0.28
+    },
+    {
+      "step": 23,
+      "name": "delete submission",
+      "outcome": "PASS",
+      "detail": {
+        "http": 204
+      },
+      "seconds": 0.04
+    },
+    {
+      "step": 24,
+      "name": "verify deletion",
+      "outcome": "PASS",
+      "detail": {
+        "after_delete": {
+          "/documents/ea52f8de-441c-4953-8bf7-c40f84a9359a": 404,
+          "/similarity/runs/2203aa7d-7e0c-493f-b3e0-550b0be5dd72": 404,
+          "/documents/ea52f8de-441c-4953-8bf7-c40f84a9359a/export?format=json": 404
+        },
+        "listed": false,
+        "repository_source_kept": true
+      },
+      "seconds": 0.08
+    }
+  ],
+  "all_passed": true
+}

@@ -70,6 +70,17 @@ class UpdateMeRequest(BaseModel):
     preferred_language: Literal["en", "el"] | None = None
 
 
+class PasswordResetLinkOut(BaseModel):
+    """Returned once to the issuing administrator. Build the link as <site>/reset-password#token=<token>."""
+    token: str
+    expires_at: datetime
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=128)
+    new_password: str = Field(max_length=1024)
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(max_length=1024)
     new_password: str = Field(max_length=1024)
@@ -403,6 +414,17 @@ class CapabilityOut(BaseModel):
     available: bool
     category: str
     detail: str
+
+
+class AboutOut(BaseModel):
+    version: str
+
+
+class LimitsOut(BaseModel):
+    """Upload and input limits of this installation, so clients can refuse a file before sending it."""
+    max_upload_bytes: int
+    max_paste_chars: int
+    min_document_words: int
 
 
 class HealthOut(BaseModel):

@@ -107,6 +107,12 @@ class Settings(BaseSettings):
 
     cors_origins: str = ""
     log_level: str = "INFO"
+    # Interactive API documentation (Swagger UI, which loads its scripts from a CDN) and the OpenAPI schema.
+    # None = enabled in development and test, disabled in production.
+    api_docs_enabled: bool | None = None
+
+    # password-reset links issued by an administrator or the CLI (no e-mail is sent by the application)
+    password_reset_ttl_hours: int = Field(default=24, ge=1, le=168)
 
     @field_validator("storage_root")
     @classmethod
@@ -120,6 +126,39 @@ class Settings(BaseSettings):
     @property
     def ai_languages(self) -> tuple[str, ...]:
         return tuple(x.strip() for x in self.ai_qualifying_languages.split(",") if x.strip())
+
+    @property
+    def api_docs_effective(self) -> bool:
+        return self.api_docs_enabled if self.api_docs_enabled is not None else self.environment != "production"
+
+    def startup_problems(self) -> list[str]:
+        """Settings that must stop the API or the worker from starting (operator-facing messages; no values)."""
+        problems: list[str] = []
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        if any(o == "*" or not o.startswith(("https://", "http://")) for o in origins):
+            problems.append("AG_CORS_ORIGINS must list explicit http(s) origins; '*' is not allowed with "
+                            "credentialed requests")
+        if not self.database_url.startswith("postgresql"):
+            problems.append("AG_DATABASE_URL must point to PostgreSQL (the only supported database)")
+        if self.ai_report_suppress_below_percent is not None and not 0 < self.ai_report_suppress_below_percent <= 100:
+            problems.append("AG_AI_REPORT_SUPPRESS_BELOW_PERCENT must be greater than 0 and at most 100")
+        if self.log_level.upper() not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+            problems.append("AG_LOG_LEVEL must be one of DEBUG, INFO, WARNING, ERROR, CRITICAL")
+        if self.environment == "production":
+            if not self.cookie_secure:
+                problems.append("AG_COOKIE_SECURE must be true in production (session cookies only over HTTPS)")
+            if self.allow_test_fixture_models:
+                problems.append("AG_ALLOW_TEST_FIXTURE_MODELS must be false in production")
+            if self.job_dispatch == "none":
+                problems.append("AG_JOB_DISPATCH=none would never process uploaded documents; use celery")
+        return problems
+
+    def validate_startup(self) -> None:
+        """Fail fast at API/worker start-up: missing secret or unsafe settings (production-readiness audit)."""
+        self.require_secret()
+        problems = self.startup_problems()
+        if problems:
+            raise RuntimeError("Invalid configuration:\n  - " + "\n  - ".join(problems))
 
     def require_secret(self) -> bytes:
         """The server secret. Fails closed: only the test environment may run without one, so a

@@ -3,6 +3,7 @@ from __future__ import annotations
 from ag_core.authz import Principal
 from ag_core.config import get_settings
 from ag_core.services import auth as auth_service
+from ag_core.services import password_reset
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
@@ -37,6 +38,15 @@ def login(body: schemas.LoginRequest, request: Request, response: Response, db: 
     _set_cookies(response, result.session_token, result.csrf_token)
     db.refresh(result.user)
     return {**me_out(result.user), "csrf_token": result.csrf_token, "session_expires_at": result.session.expires_at}
+
+
+@router.post("/password-reset", status_code=204,
+             responses={400: {"model": schemas.ErrorResponse}, 422: {"model": schemas.ErrorResponse}})
+def complete_password_reset(body: schemas.PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
+    """Set a new password with a reset link issued by an administrator. No session is required; the account is
+    signed out everywhere and must sign in with the new password."""
+    password_reset.complete(db, body.token, body.new_password, request_id=request_id(request))
+    return Response(status_code=204)
 
 
 @router.post("/logout", status_code=204)

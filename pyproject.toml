@@ -1,7 +1,7 @@
 [project]
 name = "academicguard"
-version = "0.1.0"
-description = "AcademicGuard AI — academic integrity platform (Phase 1: core infrastructure)"
+version = "0.9.0"
+description = "AcademicGuard AI — self-hosted academic-integrity platform for Greek and English (similarity, integrity inspection, AI-writing analysis from validated models only)"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 license = { text = "Proprietary — see docs/SECURITY.md and LICENSES section in docs/ARCHITECTURE.md" }

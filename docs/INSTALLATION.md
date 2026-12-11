@@ -22,7 +22,9 @@ Fill in `.env` (never commit it):
 python3 -c "import secrets; print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(24)); print('AG_SECRET_KEY=' + secrets.token_urlsafe(48))" >> .env
 ```
 On plain-HTTP localhost, browsers still send `Secure` cookies to `http://localhost`, so the default
-`AG_COOKIE_SECURE=true` works there; keep it `true` everywhere else.
+`AG_COOKIE_SECURE=true` works there; keep it `true` everywhere else. Every `AG_*` setting in `.env` reaches the
+containers (since 0.9.0); `.env.example` lists them all with valid examples. With `AG_ENVIRONMENT=production`
+the API and the worker refuse to start with unsafe settings and list what to change.
 
 ```bash
 docker compose up -d --build
@@ -38,6 +40,26 @@ Checks:
 curl -s http://127.0.0.1:8000/health          # {"status":"ok"}
 curl -s http://127.0.0.1:8000/ready           # 200 when database, schema, broker and storage are ready
 ```
+
+The Compose network uses the private subnet `AG_DOCKER_SUBNET` (default `172.30.255.0/24`); the API trusts
+forwarded client addresses only from it. If `up` fails with "Pool overlaps with other one on this address
+space", set another private range in `.env`. After changing it, run `docker compose down` (never `down -v`) and
+then `docker compose up -d`.
+
+### Using released images instead of building
+A published release names its images (with digests) in the release notes. Put them in `.env` and start
+without building:
+```bash
+AG_BACKEND_IMAGE=ghcr.io/<owner>/academicguard-backend:<version>
+AG_WEB_IMAGE=ghcr.io/<owner>/academicguard-web:<version>
+```
+```bash
+docker compose pull
+```
+```bash
+docker compose up -d --no-build
+```
+No release has been published yet (docs/GITHUB_RELEASE_GUIDE.md); until one is, build the images as above.
 
 ### Building behind a TLS-intercepting proxy
 If package downloads fail certificate checks during `docker build`, pass your proxy's CA as a BuildKit
@@ -73,3 +95,9 @@ scripts/backup.sh --compose --quiesce /backups/$(date +%F)
 git pull && docker compose up -d --build     # the migrate service applies new Alembic revisions first
 ```
 Schema changes are only ever additive Alembic revisions; `academicguard migrate` is idempotent.
+
+**From a Phase 5 installation to 0.9.0** follow the upgrade notes in CHANGELOG.md. The Compose network gains a
+fixed subnet, so run `docker compose down` (without `-v`, which would delete the data) before
+`docker compose up -d --build`. With `up -d` alone the `migrate` step stops with "failed to resolve host
+'postgres'" (docs/BUGS_AND_FIXES.md B11); `down` followed by `up -d` recovers without data loss. Production
+upgrades and rollback: docs/PRODUCTION_DEPLOYMENT.md §7.

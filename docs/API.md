@@ -38,13 +38,15 @@ responses `Cache-Control: no-store` and `Content-Security-Policy: default-src 'n
 | GET | `/auth/session` | The current session and its expiry. |
 | GET / PATCH | `/me` | Profile; PATCH accepts `display_name` and `preferred_language` (`en`/`el`). |
 | POST | `/me/password` | `{current_password, new_password}`. Revokes all *other* sessions. 204. |
+| POST | `/auth/password-reset` | v0.9.0. No session needed. `{token, new_password}` with a token from an administrator-issued link. Sets the password, marks the link used, revokes **all** of the user's sessions and clears failed sign-in attempts for the account. 204. 400 `PASSWORD_RESET_INVALID` (unknown, used, replaced or expired link, or a deactivated account; the same answer for each), 422 `WEAK_PASSWORD` (the link stays usable). |
 
 ### Administration (no public registration)
 | Method | Path | Who |
 |--------|------|-----|
 | GET / POST | `/admin/institutions` | Platform admin |
 | GET / POST | `/institutions/{id}/members` | Institution admin of that institution (or platform admin). POST `{email, display_name, password, role}`. |
-| PATCH | `/institutions/{id}/members/{user_id}` | `{status: active|suspended}` and/or `{account_active: bool}`. Deactivation revokes all of the user's sessions. |
+| PATCH | `/institutions/{id}/members/{user_id}` | `{status: active|suspended}` and/or `{account_active: bool}`. Deactivation revokes all of the user's sessions. v0.9.0: the membership is checked before anything changes; a user who is not a member of `{id}` gets 404 and nothing is changed. |
+| POST | `/institutions/{id}/members/{user_id}/password-reset` | v0.9.0. Institution admin of that institution (or platform admin). → 201 `{token, expires_at}`. The administrator hands the link `<site>/reset-password#token=<token>` to the user. Only a SHA-256 hash of the token is stored; it is valid for `AG_PASSWORD_RESET_TTL_HOURS` (default 24) and works once; a new link replaces an unused earlier one. The current password keeps working until the link is used. 404 when the user is not a member of `{id}`, or (institution admins) when the user is a platform admin or also belongs to an institution the caller does not administer; 422 `SELF_PASSWORD_RESET` for the caller's own account (use `/me/password`), 422 `ACCOUNT_INACTIVE` for a deactivated account. The CLI `academicguard reset-password --email … --base-url …` issues the same link on the host. |
 
 ### Teaching
 | Method | Path | Notes |
@@ -155,6 +157,8 @@ AI-generated training class; it is never an authorship verdict.
 |--------|------|-------|
 | GET | `/system/health` | Public. `{status: ok|degraded, components: {database, broker, storage}}`; 503 when degraded. No versions or configuration are exposed. |
 | GET | `/system/capabilities` | Authenticated. A list of `{code, available, category, detail}`. |
+| GET | `/system/limits` | v0.9.0. Authenticated. `{max_upload_bytes, max_paste_chars, min_document_words}` as configured, so the interface can refuse a file that is too large before sending it. |
+| GET | `/system/about` | v0.9.0. Authenticated. `{version}` of the server. The public `/system/health` still exposes no version. |
 | GET | `/system/operations` | Phase 5. Platform admins only (403 otherwise). Readiness, queue depth, responding workers, jobs by type and status, stalled-job counts, last-24-hour finished/failed counts with p50/p95 durations and failure codes, model registry statuses, provider statuses, storage free space. Counts and identifiers only; never document content. |
 | GET | `/ready` (outside `/api/v1`) | Phase 5. Unauthenticated readiness probe for the host: 200 when database, schema revision, broker and storage are ready, otherwise 503 with the failing component. Not exposed through the institutional reverse proxy. |
 
@@ -234,6 +238,15 @@ Registry (CLI `register-ai-model`): `MODEL_ARTIFACT_MISSING`, `EVALUATION_ARTIFA
   report's measured values fail the pre-registered gates even if its pass flags say otherwise).
   Model load: an already-registered fixture is refused at load time with `MODEL_IS_TEST_FIXTURE`, and the
   engine reports `model_unavailable`.
+
+### v0.9.0 codes (production-readiness release)
+
+* `PASSWORD_RESET_INVALID` (400): the reset link is unknown, already used, replaced by a newer link, expired, or the account was deactivated.
+* `SELF_PASSWORD_RESET` (422): an administrator asked for a reset link for their own account.
+* `ACCOUNT_INACTIVE` (422): a reset link was requested for a deactivated account.
+
+Interactive API documentation (`/api/v1/docs`) and the OpenAPI schema (`/api/v1/openapi.json`) are off by default when
+`AG_ENVIRONMENT=production`; set `AG_API_DOCS_ENABLED=true` to turn them on. In other environments they stay on.
 
 ## 4. Data contracts for later phases
 

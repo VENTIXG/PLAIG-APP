@@ -8,7 +8,8 @@ import { JobStages } from "@/components/JobStages";
 import { Button, Checkbox, cx, ErrorNote, Facts, Field, Input, LinkButton, Loading, Notice, PageHeader, Panel, Pill, Select, Textarea } from "@/components/ui";
 import { api, ApiError, uploadDocument } from "@/lib/api";
 import { fmt, useFormat, useT } from "@/lib/i18n";
-import { useAssignments, useCapabilities, useClassrooms, useDocument, useDocuments, useRepositories, useStudents } from "@/lib/queries";
+import { exceedsUploadLimit } from "@/lib/files";
+import { useAssignments, useCapabilities, useClassrooms, useDocument, useDocuments, useLimits, useRepositories, useStudents } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import type { DocumentOut } from "@/lib/types";
 
@@ -24,6 +25,8 @@ export default function NewAnalysisPage() {
   const qc = useQueryClient();
   const { prefs, me } = useSession();
   const caps = useCapabilities();
+  const limits = useLimits();
+  const maxUpload = limits.data?.max_upload_bytes;
   const repos = useRepositories();
   const classrooms = useClassrooms(false);
   const existingDocs = useDocuments({ limit: 200 });
@@ -86,6 +89,8 @@ export default function NewAnalysisPage() {
   function validate(i: number): string | null {
     if (i === 0) {
       if (mode === "upload" && !file) return t.wizard.browse;
+      if (mode === "upload" && file && exceedsUploadLimit(file.size, maxUpload))
+        return fmt(t.wizard.tooLarge, { size: f.bytes(file.size), max: f.bytes(maxUpload ?? 0) });
       if (mode === "paste" && !text.trim()) return t.wizard.pasteLabel;
       if (mode === "existing" && !existingId) return t.wizard.chooseExisting;
     }
@@ -275,7 +280,10 @@ export default function NewAnalysisPage() {
                   accept=".pdf,.docx,.txt,.rtf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/rtf"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
-                <p className="mt-1 text-xs text-ink-3">{t.wizard.maxSize}</p>
+                <p className="mt-1 text-xs text-ink-3">
+                  {t.wizard.maxSize}
+                  {maxUpload ? ` ${fmt(t.wizard.limitNote, { max: f.bytes(maxUpload) })}` : ""}
+                </p>
                 {file && (
                   <div className="mx-auto mt-4 flex max-w-md items-center gap-3 rounded-[var(--radius-ctl)] border border-line bg-surface px-3 py-2 text-left">
                     <FileText aria-hidden className="size-4 shrink-0 text-ink-3" />
@@ -287,6 +295,11 @@ export default function NewAnalysisPage() {
                       {t.wizard.remove}
                     </Button>
                   </div>
+                )}
+                {file && exceedsUploadLimit(file.size, maxUpload) && (
+                  <p role="alert" className="mx-auto mt-2 max-w-md text-left text-sm font-medium text-danger">
+                    {fmt(t.wizard.tooLarge, { size: f.bytes(file.size), max: f.bytes(maxUpload ?? 0) })}
+                  </p>
                 )}
               </div>
             )}

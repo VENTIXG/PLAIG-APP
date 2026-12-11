@@ -13,6 +13,20 @@ from sqlalchemy import select
 app = typer.Typer(help="AcademicGuard AI administration", no_args_is_help=True)
 
 
+def _version_callback(value: bool) -> None:
+    if value:
+        from . import __version__
+
+        typer.echo(f"academicguard {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(version: bool = typer.Option(False, "--version", callback=_version_callback, is_eager=True,
+                                       help="Show the version and exit.")) -> None:
+    """AcademicGuard AI administration"""
+
+
 def _read_password(from_stdin: bool) -> str:
     if from_stdin:
         return sys.stdin.readline().rstrip("\n")
@@ -72,6 +86,30 @@ def create_admin(
     except AppError as exc:
         typer.echo(f"error: {exc.code}: {exc.message} {exc.details or ''}", err=True)
         raise typer.Exit(1) from None
+
+
+@app.command("reset-password")
+def reset_password(email: str = typer.Option(..., help="E-mail address of the account"),
+                   base_url: str = typer.Option("", help="Public address of the site, e.g. https://ag.example.edu; "
+                                                         "without it only the path is printed")) -> None:
+    """Issue a single-use password-reset link (also for platform administrators). Nothing is e-mailed: give
+    the link to the person through a channel you trust. Their sessions end when they set the new password."""
+    from .db import SessionLocal
+    from .errors import NotFound
+    from .services import password_reset
+
+    db = SessionLocal()
+    try:
+        try:
+            link = password_reset.issue_for_email(db, email)
+        except NotFound as exc:
+            typer.echo(exc.message, err=True)
+            raise typer.Exit(1) from exc
+        db.commit()
+    finally:
+        db.close()
+    typer.echo(f"{base_url.rstrip('/')}{link.path}")
+    typer.echo(f"Valid until {link.expires_at.isoformat(timespec='minutes')} (single use).", err=True)
 
 
 @app.command("recover-jobs")

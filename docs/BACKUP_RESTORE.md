@@ -44,6 +44,17 @@ The script verifies the checksums and the format, stops the application services
 `pg_restore --clean`, replaces the document storage and the model directory, flushes the job broker, starts
 the services and runs `academicguard recover-jobs`. It is **destructive for the target**.
 
+**Restoring into a second stack on the same host** (for example to test a backup): since v0.9.0 the Compose
+network has a fixed subnet (`AG_DOCKER_SUBNET`, default `172.30.255.0/24`) so that the API trusts forwarded
+client addresses only from it. Two stacks cannot share a subnet: start the second one with its own project
+name, ports and subnet, and keep those variables set for every command on it (including `restore.sh`), e.g.
+
+```bash
+export AG_DOCKER_SUBNET=172.30.254.0/24 AG_API_PORT=18000 AG_WEB_PORT=13000
+docker compose -p agrestore up -d
+scripts/restore.sh --compose --project agrestore /srv/backups/academicguard/2026-12-10
+```
+
 ### Tested restore (Phase 5)
 A backup of the acceptance-test installation was restored into a separate Compose project (`agrestore`, other
 ports and volumes) and compared with the source by `scripts/acceptance_test.py --verify-state`:

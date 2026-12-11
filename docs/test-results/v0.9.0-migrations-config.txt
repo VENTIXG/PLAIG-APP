@@ -1,0 +1,48 @@
+# v0.9.0 migration round trip (the CI migration step) and configuration validation, Fri Dec 11 15:02:11 UTC 2026
+$ psql -c "CREATE DATABASE academicguard_mig"
+EXIT 0
+$ alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema: identity, teaching structure, documents, jobs, governance
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, similarity engine: repositories, sources, fingerprint index, runs, evidence, reports, integrity
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, ai writing detection results (Phase 3): per-analysis results and window predictions
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, reporting platform (Phase 4): private teacher reviews and user preferences
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, password reset tokens (production-readiness audit B3: there was no way to recover a forgotten password)
+EXIT 0
+$ alembic check
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.schemas
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.tables
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.types
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.constraints
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.defaults
+INFO  [alembic.runtime.plugins] setting up autogenerate plugin alembic.autogenerate.comments
+INFO  [alembic.ddl.postgresql] Detected sequence named 'source_lsh_bands_id_seq' as owned by integer column 'source_lsh_bands(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'storage_deletions_id_seq' as owned by integer column 'storage_deletions(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'source_embeddings_id_seq' as owned by integer column 'source_embeddings(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'roles_id_seq' as owned by integer column 'roles(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'source_fingerprints_id_seq' as owned by integer column 'source_fingerprints(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'audit_events_id_seq' as owned by integer column 'audit_events(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'login_attempts_id_seq' as owned by integer column 'login_attempts(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'ai_window_predictions_id_seq' as owned by integer column 'ai_window_predictions(id)', assuming SERIAL and omitting
+INFO  [alembic.ddl.postgresql] Detected sequence named 'fingerprint_configs_id_seq' as owned by integer column 'fingerprint_configs(id)', assuming SERIAL and omitting
+No new upgrade operations detected.
+EXIT 0
+$ alembic downgrade 0003
+INFO  [alembic.runtime.migration] Running downgrade 0005 -> 0004, password reset tokens (production-readiness audit B3: there was no way to recover a forgotten password)
+INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, reporting platform (Phase 4): private teacher reviews and user preferences
+EXIT 0
+$ alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, reporting platform (Phase 4): private teacher reviews and user preferences
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, password reset tokens (production-readiness audit B3: there was no way to recover a forgotten password)
+EXIT 0
+$ alembic current
+0005 (head)
+EXIT 0
+$ docker compose --env-file <placeholder values> config -q
+EXIT 0
+$ docker compose --env-file <placeholder values> -f docker-compose.yml -f docker-compose.institutional.yml config -q
+EXIT 0
+$ docker run --rm -v ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+Valid configuration
+"msg":"stopped background certificate maintenance"
+"msg":"servers shutting down with eternal grace period"
+EXIT 0

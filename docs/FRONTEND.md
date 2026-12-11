@@ -1,4 +1,6 @@
-# Frontend (Phase 4)
+# Frontend
+
+Written in Phase 4; §8 describes the additions of version 0.9.0.
 
 The web application in `apps/web` is the teacher-facing interface of AcademicGuard. It is a client
 of the FastAPI backend and shows only what the API returns: every figure, status and passage on screen
@@ -145,3 +147,32 @@ panel) `docs/test-results/phase5-e2e.txt`.
   candidate.
 * Search inside the viewer folds accents and case (Greek tonos, dialytika) and maps hits back to exact
   offsets.
+
+## 8. Version 0.9.0 additions
+
+* **Installable web app (PWA).** `app/manifest.ts`; icons generated from the logo geometry by
+  `scripts/generate_icons.py` (`app/icon.svg`, `app/apple-icon.png`, `app/favicon.ico`, `public/icons/`);
+  `public/sw.js`, registered by `components/Pwa.tsx` as `/sw.js?v=<build tag>` in production over HTTPS (or
+  localhost); `public/offline.html`; `app/version.json/route.ts`; helpers in `lib/pwa.ts`. The service worker
+  keeps only the offline page, the icons and the build's static files (caches `ag-shell-<build tag>` and
+  `ag-static-v1`). It never stores pages, API responses, documents or reports, and analysis does not work
+  offline. Users and administrators: docs/CROSS_PLATFORM_INSTALLATION.md.
+* **Update notice.** An open tab compares its build tag with `/version.json` every 10 minutes, when it becomes
+  visible and when the device is back online. When the server runs a newer build it shows "A new version of
+  AcademicGuard is available." with a Reload button. The build tag is derived from the version and
+  `AG_BUILD_ID` at build time (`next.config.ts`).
+* **Settings → App on this device**: install button or per-browser instructions, the versions in use
+  (`GET /system/about`) and what the app keeps on the device.
+* **Password reset**: `/reset-password` reads the single-use token from the URL fragment and removes it from the
+  address bar (`lib/resetToken.ts`); administrators issue links from Admin → Users (docs/ADMIN_GUIDE.md).
+* **Upload limits**: the upload screens check the file size against `GET /system/limits` before sending and
+  name the limit (`lib/files.ts`).
+* **Language buttons** on the public pages (`components/LanguageToggle.tsx`) with accessible names that contain
+  the visible text ("EN (English)", "ΕΛ (Ελληνικά)").
+
+Tests added: Vitest `files.test.ts`, `reset-token.test.ts`, `pwa.test.ts` (10 files, 54 tests in total);
+Playwright `09-production-readiness.spec.ts` (a PDF over 10 MB through the web origin, reset links),
+`10-accessibility.spec.ts` (axe-core through `@axe-core/playwright` on the public and signed-in pages in both
+themes, docs/ACCESSIBILITY.md) and `11-pwa.spec.ts` (manifest, Chromium installability check, cache contents,
+update check, offline behaviour). `scripts/e2e.sh` can create its database through `E2E_PG_ADMIN_URL` instead
+of `sudo -u postgres` (used by CI). Executed results: `docs/test-results/v0.9.0-e2e.txt` (46 passed).

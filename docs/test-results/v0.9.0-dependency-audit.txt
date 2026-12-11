@@ -1,0 +1,14 @@
+# v0.9.0 dependency audit, the same commands as the CI jobs (.github/workflows/ci.yml), Fri Dec 11 15:00:02 UTC 2026
+$ uv export --frozen --all-groups --no-hashes --no-emit-project --format requirements-txt > requirements.txt
+EXIT 0 (86 pinned packages)
+$ uvx --from pip-audit==2.9.0 pip-audit -r requirements.txt --no-deps --disable-pip --progress-spinner off
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+No known vulnerabilities found
+EXIT 0
+$ cd apps/web && npm audit --omit=dev --audit-level=high
+found 0 vulnerabilities
+EXIT 0
+$ cd apps/web && npm audit   (whole tree, including development tools)
+found 0 vulnerabilities
+EXIT 0
+(pip-audit's two advisory WARNING lines about hashing pinned requirements are omitted)

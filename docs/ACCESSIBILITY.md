@@ -26,11 +26,21 @@ are the development team's own. A formal evaluation is a Phase 5 item.
 * Playwright E2E tests select elements by role and accessible name (`getByRole`, `getByLabel`), so a
   control without a name or with the wrong role fails a test. Three such defects were found and fixed in
   Phase 4: duplicate accessible names from hidden file inputs, an untranslated navigation landmark label,
-  and language buttons whose names were the abbreviations "EN"/"ΕΛ" (now "English"/"Ελληνικά").
+  and language buttons whose names were the abbreviations "EN"/"ΕΛ" (renamed "English"/"Ελληνικά" in
+  Phase 4; since version 0.9.0 "EN (English)"/"ΕΛ (Ελληνικά)", see below).
 * Manual keyboard walk-through of the sign-in, wizard, report, exclusions and dialogs.
 * Visual review of the screenshots in UI_AUDIT.md (light, dark, Greek, 390 px mobile).
+* **Automated rules (since version 0.9.0):** `apps/web/e2e/10-accessibility.spec.ts` runs axe-core 4.14
+  (`@axe-core/playwright`) with the WCAG 2.0, 2.1 and 2.2 A and AA rule sets on the sign-in and
+  password-reset pages (light and dark colour scheme) and on ten signed-in pages (overview, new analysis,
+  batch upload, history, repositories, reports, settings, a report, user administration, system health) in
+  the light and dark themes, including colour contrast. Any violation fails the test. The first run found
+  one rule failing on every page: the language buttons showed "EN"/"ΕΛ" but were named "English"/"Ελληνικά"
+  (WCAG 2.5.3 Label in Name, finding B10); they are now named "EN (English)"/"ΕΛ (Ελληνικά)". Result for
+  0.9.0: no violations (docs/TEST_RESULTS.md §v0.9.0).
 
-No automated contrast or axe scan is part of the test suite yet; adding one is recommended for Phase 5.
+Automated rules find only part of the possible barriers; they do not replace testing with screen readers
+and with users with disabilities, which has not been done.
 
 ## 3. Known gaps
 

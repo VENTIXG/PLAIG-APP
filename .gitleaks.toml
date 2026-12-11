@@ -1,0 +1,12 @@
+# gitleaks configuration for the CI job "secrets-scan": the default rules plus the throw-away values below,
+# which protect disposable CI/test databases and are public on purpose. Never add a real credential here: a
+# leaked credential must be revoked and replaced at once (removing it from the public history does not
+# un-publish it).
+title = "AcademicGuard"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Throw-away values of disposable CI and test databases"
+regexes = ['''ci-throwaway''', '''test-secret-key-not-for-production''']

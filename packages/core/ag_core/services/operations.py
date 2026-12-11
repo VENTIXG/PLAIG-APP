@@ -18,7 +18,7 @@ from ..models import AnalysisJob, JobStatus, ModelRegistryEntry
 from ..storage import get_storage
 
 # The Alembic head this code expects (tests/unit/test_operations.py checks it against migrations/).
-EXPECTED_SCHEMA_REVISION = "0004"
+EXPECTED_SCHEMA_REVISION = "0005"
 QUEUE = "academicguard"
 
 

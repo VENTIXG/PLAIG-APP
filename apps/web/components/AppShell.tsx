@@ -34,6 +34,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmt, type Lang, useT } from "@/lib/i18n";
 import { type Permissions, type Theme, useSession } from "@/lib/session";
+import { ConnectionNotices } from "./Pwa";
 import { cx } from "./ui";
 
 export function Logo({ className }: { className?: string }) {
@@ -167,7 +168,8 @@ function LangSwitch() {
           key={o.v}
           type="button"
           aria-pressed={lang === o.v}
-          aria-label={o.v === "en" ? "English" : "Ελληνικά"}
+          // the accessible name starts with the visible label (WCAG 2.5.3), then the full language name
+          aria-label={o.v === "en" ? "EN (English)" : "ΕΛ (Ελληνικά)"}
           lang={o.v}
           onClick={() => lang !== o.v && void setLang(o.v)}
           className={cx("inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 text-xs font-semibold", lang === o.v ? "bg-sunk text-ink" : "text-ink-3 hover:text-ink")}
@@ -256,6 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </header>
+      <ConnectionNotices />
       <aside
         id="sidebar"
         className={cx(

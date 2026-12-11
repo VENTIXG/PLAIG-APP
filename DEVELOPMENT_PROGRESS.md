@@ -7,6 +7,7 @@
 | 3 | AI-writing detection: datasets, models, evaluation | **Complete as an engine; no model validated** (2026-12-10). See docs/PHASE_3_HANDOFF.md |
 | 4 | Premium frontend and academic reporting platform | **Complete** (2026-12-10). See docs/PHASE_4_HANDOFF.md. AI writing still shows "no validated model" |
 | 5 | Final integration, scientific validation, security and production QA | **Complete** (2026-12-10). See docs/PHASE_5_HANDOFF.md and docs/FINAL_AUDIT.md. No AI-writing model validated |
+| 0.9.0 | Production readiness: audit and fixes, installable web app, CI/CD and releases, deployment documentation | **Complete in the repository** (2026-12-11). See docs/FINAL_PROJECT_STATUS.md. Not deployed; no release published yet |
 
 ## Phase 1 checklist
 
@@ -129,3 +130,20 @@
 - [x] Observability: `/ready`, operations endpoint and panel
 - [x] Frontend audit incl. tablet; 24-step acceptance test on the final images (all PASS)
 - [x] Documentation set and final readiness per subsystem
+
+## Version 0.9.0 checklist
+
+- [x] Baseline on the unchanged tree; full audit (docs/FULL_CODEBASE_AUDIT.md)
+- [x] Eleven findings: ten fixed with tests, B11 documented with a verified recovery (docs/BUGS_AND_FIXES.md)
+- [x] Security review (docs/SECURITY_AUDIT.md); dependency audits clean
+- [x] Installable web app: manifest, icons, service worker without private data, offline and update notices
+- [x] Password recovery by administrator-issued links; start-up validation of production settings
+- [x] GitHub automation: CI (5 jobs), release workflow, Dependabot, release tooling, CHANGELOG
+- [x] Regression: 412 pytest, 54 vitest, 46 E2E, axe-core with 0 violations (executed)
+- [x] Docker: clean installation and acceptance test, institutional profile, upgrade from Phase 5 with data, deployment
+      from registry images (executed in the sandbox)
+- [x] Deliverables: FULL_CODEBASE_AUDIT, BUGS_AND_FIXES, SECURITY_AUDIT, TEST_RESULTS, CROSS_PLATFORM_INSTALLATION,
+      GITHUB_RELEASE_GUIDE, PRODUCTION_DEPLOYMENT, FINAL_PROJECT_STATUS
+- [ ] First CI run on GitHub (docs/FINAL_PROJECT_STATUS.md §8)
+- [ ] Owner steps: licence, repository settings, first release tag, deployment (docs/FINAL_PROJECT_STATUS.md §7)
+- [ ] Validated AI-writing model: **none**; Firefox, Safari and real-device testing: **not done**

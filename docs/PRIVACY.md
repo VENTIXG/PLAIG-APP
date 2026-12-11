@@ -181,3 +181,24 @@ encryption at rest, staff hard deletion.
   first-party. Membership suspension now signs the member out immediately.
 * The overview shows counts only; there are no student risk profiles, rankings or cross-document
   scores anywhere in the interface or API.
+
+## 10. Version 0.9.0 additions (production-readiness audit)
+
+* **Password-reset links** (`password_reset_tokens`): each row holds the user and issuer ids, a SHA-256 hash
+  of the token (never the token itself), the expiry and the time of use. Rows are deleted with the user
+  (`ON DELETE CASCADE`); a newer link deletes the user's unused older ones. No e-mail is sent: the link
+  leaves the system only through the administrator who copies it. The token is carried in the URL fragment,
+  which browsers do not send to the server or in `Referer` headers, and the page removes it from the
+  address bar on arrival.
+* **Installable web app**: the service worker stores only the build's static files, the icons and the
+  offline page. It never handles `/api/` requests and never stores pages, documents, reports or results, so
+  nothing personal is available on a device after sign-out or for offline reading. `localStorage` holds the
+  language and theme choice only. Tested by `apps/web/tests/pwa.test.ts` and `apps/web/e2e/11-pwa.spec.ts`.
+* **Client addresses**: the API now records the real client address (as a keyed hash) instead of the web
+  container's address (audit finding B2), which makes the sign-in protection work per person. The stored
+  value is still an HMAC, never the address itself.
+* **Settings reach the containers**: retention (`AG_DEFAULT_RETENTION_DAYS` and related settings) and
+  provider settings in `.env` were silently ignored by Docker deployments before this version (finding
+  B9). Review `.env` after upgrading: the values written there now apply.
+* No new outbound connection, telemetry or third-party script was added. The CI and release workflows run on
+  GitHub with synthetic test data only.

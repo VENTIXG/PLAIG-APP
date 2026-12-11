@@ -1,0 +1,8 @@
+$ .venv/bin/ruff check .
+All checks passed!
+EXIT 0
+$ .venv/bin/ruff format --check . (informational)
+    |
+
+114 files would be reformatted, 90 files already formatted
+EXIT 0

@@ -8,6 +8,6 @@ from ag_core.queue import celery_app
 from . import tasks  # noqa: F401 - registers tasks
 
 configure_logging()
-get_settings().require_secret()  # refuse to start without a server secret
+get_settings().validate_startup()  # refuse to start without a server secret or with unsafe settings
 
 app = celery_app

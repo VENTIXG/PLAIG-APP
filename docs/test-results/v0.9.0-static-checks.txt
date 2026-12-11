@@ -1,0 +1,35 @@
+# v0.9.0 final regression: lint, typecheck, web unit tests, workflow lint, release tooling (2026-12-11)
+
+$ .venv/bin/ruff check .
+All checks passed!
+EXIT 0
+
+$ cd apps/web && npm run typecheck
+> @academicguard/web@0.9.0 typecheck
+> tsc --noEmit
+
+EXIT 0
+
+$ cd apps/web && npm test
+      Tests  54 passed (54)
+   Start at  13:10:56
+   Duration  2.31s (environment 89%, import 5%, tests 3%, transform 2%, worker 1%)
+
+Environment  jsdom was created 10 times · 4.68s total, 89% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+EXIT 0
+
+$ actionlint 1.7.12 .github/workflows/*.yml   (go install github.com/rhysd/actionlint/cmd/actionlint@latest)
+EXIT 0
+
+$ bash -n scripts/*.sh scripts/ci/*.sh
+EXIT 0
+
+$ python3 scripts/release.py check
+version 0.9.0: consistent
+EXIT 0
+$ python3 scripts/release.py check v0.9.0   (expected to fail until the CHANGELOG section is dated)
+release check failed: CHANGELOG.md section [0.9.0] is still marked 'unreleased': date it first
+EXIT 1

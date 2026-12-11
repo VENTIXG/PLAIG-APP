@@ -6,6 +6,7 @@ import logging
 import time
 import uuid
 
+from ag_core import __version__
 from ag_core.config import get_settings
 from ag_core.errors import AppError
 from ag_core.logging import configure_logging
@@ -45,18 +46,20 @@ def _error(status: int, code: str, message: str, request: Request, details: dict
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
-    settings.require_secret()  # refuse to start without a server secret
+    settings.validate_startup()  # refuse to start without a server secret or with unsafe settings
+    docs = settings.api_docs_effective
     app = FastAPI(
         title="AcademicGuard AI API",
-        version="0.1.0",
+        version=__version__,
         description=(
-            "Phase 1 core API: authentication, institutions, classrooms, pseudonymous students, assignments, "
-            "document ingestion (PDF, DOCX, TXT, RTF, pasted text), extraction layers and job status. "
-            "Phase 2 similarity engine. Phase 3 AI-writing analysis: probabilistic indications from validated "
-            "models only; otherwise explicit statuses (model_unavailable, insufficient_data, ...) without scores. "
-            "Phase 4 reporting platform: overview counts, private teacher reviews, preferences, exports."),
-        openapi_url=f"{API_PREFIX}/openapi.json",
-        docs_url=f"{API_PREFIX}/docs",
+            "Self-hosted academic-integrity platform for Greek and English: authentication, institutions, "
+            "classrooms, pseudonymous students, assignments, document ingestion (PDF, DOCX, TXT, RTF, pasted "
+            "text), similarity analysis, document integrity inspection, AI-writing analysis from validated "
+            "models only (otherwise explicit statuses such as model_unavailable, never a score), reports, "
+            "private teacher reviews and exports. See docs/API.md."),
+        # Swagger UI loads its scripts from a CDN: off in production unless AG_API_DOCS_ENABLED=true.
+        openapi_url=f"{API_PREFIX}/openapi.json" if docs else None,
+        docs_url=f"{API_PREFIX}/docs" if docs else None,
         redoc_url=None,
     )
 

@@ -1,19 +1,22 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Copy, KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { InstitutionPicker, useAdminInstitutions } from "@/components/InstitutionPicker";
 import { ConfirmDialog, Dialog, useToast } from "@/components/overlay";
 import { Button, Empty, ErrorNote, Field, Input, Loading, PageHeader, Select, StatusPill, Table, td, th } from "@/components/ui";
 import { api } from "@/lib/api";
-import { fmt, useT } from "@/lib/i18n";
-import type { MemberOut } from "@/lib/types";
+import { fmt, useFormat, useT } from "@/lib/i18n";
+import { useSession } from "@/lib/session";
+import type { MemberOut, PasswordResetLinkOut } from "@/lib/types";
 
 export default function UsersPage() {
   const t = useT();
+  const f = useFormat();
   const qc = useQueryClient();
   const toast = useToast();
+  const { me } = useSession();
   const insts = useAdminInstitutions();
   const [chosen, setChosen] = useState("");
   const inst = chosen || insts.items[0]?.id || "";
@@ -27,6 +30,16 @@ export default function UsersPage() {
       setTarget(null);
       toast(t.app.saved);
       void qc.invalidateQueries({ queryKey: ["members", inst] });
+    },
+  });
+  // password-reset links (production-readiness audit B3): issued here, handed over by the administrator
+  const [resetTarget, setResetTarget] = useState<MemberOut | null>(null);
+  const [issued, setIssued] = useState<{ member: MemberOut; link: string; expiresAt: string } | null>(null);
+  const issue = useMutation({
+    mutationFn: (m: MemberOut) => api<PasswordResetLinkOut>(`/institutions/${inst}/members/${m.user_id}/password-reset`, { method: "POST" }),
+    onSuccess: (out, m) => {
+      setResetTarget(null);
+      setIssued({ member: m, link: `${window.location.origin}/reset-password#token=${out.token}`, expiresAt: out.expires_at });
     },
   });
   const roles = t.admin.roles as Record<string, string>;
@@ -72,7 +85,12 @@ export default function UsersPage() {
                 <td className={td}>
                   <StatusPill status={m.is_active ? m.status : "suspended"} />
                 </td>
-                <td className={`${td} text-right`}>
+                <td className={`${td} whitespace-nowrap text-right`}>
+                  {m.is_active && m.user_id !== me.user.id && (
+                    <Button size="sm" variant="ghost" icon={<KeyRound aria-hidden className="size-4" />} onClick={() => (issue.reset(), setResetTarget(m))}>
+                      {t.admin.resetPassword}
+                    </Button>
+                  )}
                   {m.status === "active" ? (
                     <Button size="sm" variant="ghost" onClick={() => (change.reset(), setTarget(m))}>
                       {t.admin.suspend}
@@ -104,6 +122,48 @@ export default function UsersPage() {
         onClose={() => setTarget(null)}
         onConfirm={() => target && change.mutate({ m: target, status: "suspended" })}
       />
+      <ConfirmDialog
+        open={!!resetTarget}
+        busy={issue.isPending}
+        title={fmt(t.admin.resetConfirmTitle, { name: resetTarget?.display_name ?? "" })}
+        body={
+          <>
+            {t.admin.resetConfirmBody}
+            {issue.isError && <ErrorNote className="mt-3" error={issue.error} />}
+          </>
+        }
+        confirmLabel={t.admin.resetConfirm}
+        onClose={() => setResetTarget(null)}
+        onConfirm={() => resetTarget && issue.mutate(resetTarget)}
+      />
+      <Dialog
+        open={!!issued}
+        title={t.admin.resetLinkTitle}
+        onClose={() => setIssued(null)}
+        footer={<Button onClick={() => setIssued(null)}>{t.app.close}</Button>}
+      >
+        {issued && (
+          <div className="flex flex-col gap-3 text-sm">
+            <p>{fmt(t.admin.resetLinkBody, { name: issued.member.display_name, date: f.date(issued.expiresAt) })}</p>
+            <Field label={t.admin.resetLinkLabel} hint={t.admin.resetLinkOnce}>
+              <Input readOnly value={issued.link} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
+            </Field>
+            <div>
+              <Button
+                icon={<Copy aria-hidden className="size-4" />}
+                onClick={() =>
+                  void navigator.clipboard?.writeText(issued.link).then(
+                    () => toast(t.admin.copied),
+                    () => undefined, // clipboard refused (e.g. permissions): the field can still be selected and copied
+                  )
+                }
+              >
+                {t.admin.copyLink}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
       {inst && <AddUser open={adding} institutionId={inst} onClose={() => setAdding(false)} />}
     </>
   );

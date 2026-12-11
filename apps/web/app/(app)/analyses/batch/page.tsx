@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, cx, Empty, ErrorNote, Field, Notice, PageHeader, Panel, Pill, Select, Table, td, th, type Tone } from "@/components/ui";
 import { api, ApiError, downloadFile, uploadDocument } from "@/lib/api";
 import { fmt, useFormat, useT } from "@/lib/i18n";
-import { useAssignments, useCapabilities, useClassrooms } from "@/lib/queries";
+import { exceedsUploadLimit } from "@/lib/files";
+import { useAssignments, useCapabilities, useClassrooms, useLimits } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import type { DocumentOut, JobOut } from "@/lib/types";
 
@@ -33,6 +34,7 @@ export default function BatchPage() {
   const qc = useQueryClient();
   const { prefs } = useSession();
   const caps = useCapabilities();
+  const maxUpload = useLimits().data?.max_upload_bytes;
   const classrooms = useClassrooms(false);
   const [classroomId, setClassroomId] = useState("");
   const [assignmentId, setAssignmentId] = useState("");
@@ -71,6 +73,11 @@ export default function BatchPage() {
   }
 
   async function uploadOne(it: Item, allowDuplicate = false) {
+    if (exceedsUploadLimit(it.file.size, maxUpload)) {
+      // refused before sending: the server would reject it after the whole file had been uploaded
+      patch(it.key, { state: "failed", error: new ApiError(413, { code: "FILE_TOO_LARGE", details: { max_bytes: maxUpload } }) });
+      return;
+    }
     patch(it.key, { state: "uploading", sent: 0, error: undefined });
     try {
       const doc = await uploadDocument<DocumentOut>(

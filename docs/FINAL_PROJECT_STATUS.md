@@ -1,0 +1,151 @@
+# Final project status (version 0.9.0)
+
+This is the state of AcademicGuard AI at version 0.9.0 (2026-12-11), after the production-readiness work
+described in docs/FULL_CODEBASE_AUDIT.md. Each item is in one of five categories:
+
+* **Implemented and verified**: the feature exists, and a test that ran in this work checked it. The evidence
+  is named; the raw output is in `docs/test-results/` (see docs/TEST_RESULTS.md).
+* **Implemented, not fully verified**: the code or configuration exists, but part of it could not be run here.
+* **Partial**: it works within stated limits, or it is experimental.
+* **Not implemented**.
+* **Blocked by external factors**: it needs data, access, hardware or a decision that this work did not have.
+
+**No production deployment was made.** The Docker stacks in the test record ran only inside the development
+sandbox, were removed afterwards, and handled synthetic data only. Deploying to an institution's server is a
+step for the owner (§7).
+
+## 1. Implemented and verified
+
+| Area | What | Evidence |
+|---|---|---|
+| Accounts | Argon2id passwords, sessions, CSRF, sign-in lockout, roles, no public registration | pytest (auth suites); E2E `01-auth` |
+| Accounts | Password recovery with single-use links issued by administrators or the CLI (B3) | `test_password_reset.py` (7 tests); E2E `09` |
+| Authorization | Every lookup scoped; outside scope is 404; tenant isolation | `test_tenant_isolation_sweep.py` (68 operations); IDOR tests; acceptance step 22 |
+| Documents | Upload and paste of PDF, DOCX, TXT and RTF; type, size, zip-bomb and encryption checks; sandboxed extraction with exact offsets | pytest; acceptance steps 6–9 |
+| Documents | Large files through the web address, up to the 100 MiB limit (B1) | E2E `09` (12 MB); institutional profile (17,332,626 bytes through Caddy) |
+| Documents | OCR of scanned pages with Tesseract (Greek, English), native installation | pytest OCR tests |
+| Similarity | Repositories, indexing, exact and approximate verified matches, Greek handling, exclusions with revisions, source search | pytest (independent English and Greek validation); E2E `02`, `03`; acceptance steps 10–14 |
+| Reports | Report viewer, side-by-side comparison, PDF/CSV/JSON exports equal to the stored values | E2E `03`; acceptance step 18 |
+| AI writing | The engine reports "model unavailable" with no number, because no model is validated | acceptance step 15; E2E `04` |
+| Interface | English and Greek, light and dark, desktop layout; phone and tablet layouts in Chromium emulation; the states uploading, processing, completed, failed, unavailable, unsupported format and session expired | E2E (46 tests) |
+| Accessibility | No violations of the automated axe-core WCAG A/AA rules on 12 pages in both themes (B10) | E2E `10` |
+| Installable web app | Manifest and icons; Chromium finds the app installable; the service worker keeps build files only; offline page; update notice and Reload | E2E `11`; `v0.9.0-pwa-update-flow.txt` |
+| Configuration | Unsafe production settings stop the API and the worker (B4); `.env` reaches the containers (B9); API documentation off in production (B5) | unit tests named in docs/BUGS_AND_FIXES.md |
+| Security | The API records each client's own address behind the web container and Caddy, also when a client forges `X-Forwarded-For` (B2) | unit test; `v0.9.0-docker-institutional.txt` |
+| Administration | Member changes check the institution first (B6) | `test_member_update_checks_the_institution_before_changing_anything` |
+| Database | Migrations `0001`–`0005`: upgrade, no drift, downgrade to `0003` and upgrade again | `v0.9.0-migrations-config.txt` |
+| Deployment | Clean Docker installation and the 24-step acceptance test | `v0.9.0-docker-clean-acceptance.txt` (run 4) |
+| Deployment | Institutional profile: Caddy with TLS (internal certificate authority for `localhost`), security headers, operational endpoints hidden | `v0.9.0-docker-institutional.txt` |
+| Deployment | Upgrade of a Phase 5 installation with its data, using `down` then `up -d` | `v0.9.0-docker-upgrade.txt` |
+| Deployment | Running from pre-built images (`AG_BACKEND_IMAGE`, `AG_WEB_IMAGE`, `pull`, `up --no-build`), with a local registry | `v0.9.0-docker-released-images.txt` |
+| Versioning | One version (0.9.0) everywhere; the release gate refuses an undated version | `test_release_consistency.py`; `scripts/release.py check` |
+| Dependencies | No known vulnerabilities in the 86 locked Python packages or the npm tree | `v0.9.0-dependency-audit.txt` |
+
+## 2. Implemented, not fully verified
+
+| Item | What was verified | What was not, and why |
+|---|---|---|
+| CI workflow (`.github/workflows/ci.yml`) | `actionlint` passes; each step was run locally with the same commands, except gitleaks | Its run on GitHub: see §8 |
+| Release workflow (`.github/workflows/release.yml`) | `actionlint` passes. Its steps were run locally: the release checks, the release files with their checksums, image builds, the acceptance test on the built images, and image use from a registry | It runs only when the owner pushes a version tag. Publishing to the GitHub Container Registry and creating the draft release have never run |
+| Dependabot (`.github/dependabot.yml`) | the configuration file | It acts only on GitHub |
+| OCR inside the Docker image | native OCR tests pass | The images here were built with `INSTALL_OCR=false` (Debian mirrors blocked). The CI job *Docker* builds the image with OCR (§8); no test runs OCR inside the image |
+| Backup and restore | verified in Phase 5 (restore into an isolated stack, state identical); the scripts did not change | Not repeated with the 0.9.0 Compose files. Keep `AG_DOCKER_SUBNET` distinct when restoring next to a running stack (docs/BACKUP_RESTORE.md) |
+| HTTPS with a public certificate | Caddy configuration validated; TLS tested with Caddy's internal certificate authority on `localhost` | Issuing a public certificate needs a public DNS name and ports 80/443 |
+| Installing the web app on devices | Chromium's own installability check passes | Not installed on Windows, macOS, Android, iPhone or iPad devices; Firefox and Safari not tested (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
+| Accessibility conformance | automated axe-core rules: no violations | No manual audit and no screen-reader testing |
+| Release files (source archive, SBOMs, `SHA256SUMS`) | built and checked with `sha256sum -c` | They are attached to a release only by the release workflow |
+
+## 3. Partial
+
+| Item | Limit |
+|---|---|
+| Integrity observations | Experimental: hidden or substituted characters and hidden DOCX text are reported, but there is no PDF rendering comparison |
+| Citation and quotation recognition | Rule-based and experimental; unusual citation styles may be missed |
+| Academic metadata providers | OpenAlex and Crossref only, metadata only (never matched), off by default; checked live in Phase 5 |
+| Single-URL ingestion | Implemented with SSRF protection, off by default, not tested against live web pages |
+| Analyses chosen in the upload wizard | The browser requests them after processing. If the page is closed first, the teacher starts them from the report (one click) |
+| Document viewer | Shows the extracted text with highlights, not a rendering of the PDF or DOCX page |
+| Password recovery | Administrator-issued links only; no e-mail and no self-service |
+
+## 4. Not implemented
+
+* AI-writing detection results (see §5 for why no model can be used).
+* Internet, publisher or commercial-corpus matching; translated (Greek↔English) and semantic matching.
+* SSO, multi-factor sign-in, LMS integration, e-mail notifications.
+* High availability or multi-host deployment.
+* Native desktop or mobile packages (App Store, Play Store, installers) and arm64 images. This was a decision:
+  the installable web app covers the devices, needs no signing or store accounts, and the platform always
+  needs its server (docs/CROSS_PLATFORM_INSTALLATION.md §B).
+
+## 5. Blocked by external factors
+
+| Item | Blocked by | What would unblock it |
+|---|---|---|
+| English AI-writing detection | The trained model failed validation: its false-positive rate on out-of-distribution human text was 7.26 % (limit 5 %) | More diverse human-written English data, a new model and a new untouched test set (docs/AI_DETECTION_EVALUATION.md) |
+| Greek AI-writing detection | No suitable licensed data of human and machine Greek text | Such a corpus, then training and evaluation under the same rules |
+| CORE, Europe PMC, arXiv, DOAJ | Not implemented; their hosts are not reachable from the development environment | Network access and an implementation reviewed for terms of use |
+| gitleaks in the development sandbox | Its image host is blocked here | Runs in CI (§8) |
+| Tests on Firefox, Safari and real devices | Not available in the development environment | Testing on those browsers and devices (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
+| Settings only the owner can change | Licence; Actions, rulesets and code-security settings; package visibility; pushing a release tag | §7 |
+| Legal review and a data-protection impact assessment | The institution's responsibility; no compliance is claimed | docs/PRIVACY.md §6 |
+
+## 6. Exact commands to verify
+
+Development checks (PostgreSQL 16 with a database `academicguard_test` and Redis are needed for pytest):
+
+```bash
+uv sync --frozen --all-groups
+```
+```bash
+.venv/bin/ruff check . && .venv/bin/pytest -q -p no:cacheprovider
+```
+```bash
+cd apps/web && npm ci && npm run typecheck && npm test
+```
+```bash
+python3 scripts/release.py check
+```
+
+End-to-end tests against the real stack (environment file as in docs/FRONTEND.md §6):
+
+```bash
+cd apps/web && npm run build
+```
+```bash
+E2E_ENV_FILE=/path/to/e2e.env scripts/e2e.sh
+```
+
+Docker installation and acceptance test (a `.env` with `POSTGRES_PASSWORD` and `AG_SECRET_KEY` in the
+repository root; the test starts its own Compose project `agci` and removes it with its volumes afterwards):
+
+```bash
+docker build -f infrastructure/docker/python.Dockerfile -t academicguard-backend:local .
+```
+```bash
+docker build -f infrastructure/docker/web.Dockerfile -t academicguard-web:local .
+```
+```bash
+uv sync --frozen && scripts/docker_acceptance.sh /tmp/academicguard-acceptance
+```
+
+Release files of the current commit, with their checksums:
+
+```bash
+python3 scripts/release.py assets HEAD /tmp/academicguard-dist && (cd /tmp/academicguard-dist && sha256sum -c SHA256SUMS)
+```
+
+## 7. What the owner has to do
+
+1. **Licence**: choose one or keep the code proprietary (docs/GITHUB_RELEASE_GUIDE.md §2).
+2. **GitHub settings**: allow Actions; protect the default branch and require the five CI checks; enable
+   Dependabot alerts, secret scanning with push protection, and private vulnerability reporting
+   (docs/GITHUB_RELEASE_GUIDE.md §2).
+3. **First release**, when ready: date the CHANGELOG section, push the tag `v0.9.0`, review the draft release
+   that the workflow creates and publish it; then check the visibility of the two container packages
+   (docs/GITHUB_RELEASE_GUIDE.md §4).
+4. **Deployment**: follow docs/PRODUCTION_DEPLOYMENT.md on the institution's server, including backups and the
+   security checklist, and arrange the legal review of docs/PRIVACY.md §6.
+
+## 8. Continuous integration on GitHub
+
+The CI result for the commit that adds this file is recorded here after its first run on GitHub.

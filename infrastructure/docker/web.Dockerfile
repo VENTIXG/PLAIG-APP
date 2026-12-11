@@ -12,6 +12,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Rewrites are resolved at build time: the API origin must be known here.
 ARG AG_API_ORIGIN=http://api:8000
 ENV AG_API_ORIGIN=$AG_API_ORIGIN
+# Largest request body (MB) the /api proxy passes on; it must exceed AG_MAX_UPLOAD_BYTES (next.config.ts).
+ARG AG_PROXY_MAX_BODY_MB=110
+ENV AG_PROXY_MAX_BODY_MB=$AG_PROXY_MAX_BODY_MB
+# Release builds pass the commit; it changes the build tag that tells open tabs a new version is available.
+ARG AG_BUILD_ID=
+ENV AG_BUILD_ID=$AG_BUILD_ID
 COPY --from=deps /web/node_modules ./node_modules
 COPY apps/web ./
 RUN npm run build

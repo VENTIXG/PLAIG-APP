@@ -28,6 +28,14 @@ class AuthenticationRequired(AppError):
     code = "AUTHENTICATION_REQUIRED"
 
 
+class PasswordResetInvalid(AppError):
+    """This password-reset link is not valid: it does not exist, was already used, was replaced by a newer
+    link or has expired. The same answer is given in every case."""
+
+    status_code = 400
+    code = "PASSWORD_RESET_INVALID"
+
+
 class InvalidCredentials(AppError):
     """Invalid email or password."""
 

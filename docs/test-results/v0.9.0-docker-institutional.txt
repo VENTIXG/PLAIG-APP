@@ -1,0 +1,42 @@
+# Institutional profile (Caddy TLS, internal CA for localhost), Fri Dec 11 14:59:12 UTC 2026
+$ docker compose -f docker-compose.yml -f docker-compose.institutional.yml up -d
+SERVICE    STATUS
+api        Up 16 seconds (healthy)
+beat       Up 16 seconds
+postgres   Up 24 seconds (healthy)
+proxy      Up 5 seconds
+redis      Up 24 seconds (healthy)
+web        Up 5 seconds
+worker     Up 16 seconds
+$ curl -skI https://localhost/login | security headers
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'un
+referrer-policy: no-referrer
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+x-frame-options: DENY
+$ curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready   (operational endpoints are not public)
+404
+institution created: <id> (verify)
+admin created: <id> <admin@verify.example>
+== B2: which client address does the API record? (login_attempts.ip_hash = keyed_hash(address, 'client-ip'))
+failed sign-in via https://localhost with client X-Forwarded-For=None: HTTP 401
+failed sign-in via https://localhost with client X-Forwarded-For=203.0.113.9: HTTP 401
+failed sign-in via http://localhost:3000 with client X-Forwarded-For=203.0.113.9: HTTP 401
+address Caddy saw: 172.30.255.1   web container address: 172.30.255.7
+  via Caddy, no header: recorded = address Caddy saw
+  via Caddy, spoofed header: recorded = address Caddy saw
+  direct to web :3000 (127.0.0.1 only), spoofed header: recorded = client-supplied 203.0.113.9
+B2 via Caddy: PASS
+== B1: 17,332,626-byte PDF uploaded through Caddy and the web proxy
+upload: HTTP 201 in 2.1s
+processing: partial | extraction: partial | pages: 2 | words: 560 | bytes: 17332626
+== PWA files over HTTPS
+manifest: 200 application/manifest+json name=AcademicGuard
+sw.js: 200 application/javascript; charset=UTF-8 cache-control: no-cache
+offline.html: 200 1 heading(s)
+version.json: {"build":"445e58a686961563"} cache-control: no-store
+== why the large PDF is 'partial': GET /api/v1/documents/{id} -> version.warnings
+[{"code": "OCR_UNAVAILABLE", "message": "page has no text layer (image only) and was NOT analysed because OCR is unavailable", "page": 2, "detail": {}}]
+capability: [{"code": "OCR_UNAVAILABLE", "available": false, "category": "ocr", "detail": "Tesseract binary 'tesseract' not found"}]
+(page 1 has the text; page 2 is a large image-only page that makes the file 17 MB. This image was built with INSTALL_OCR=false, so the page is reported, not silently skipped.)
+(Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)

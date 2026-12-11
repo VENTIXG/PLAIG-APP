@@ -1,6 +1,6 @@
 # Security
 
-This document describes the controls implemented in Phases 1–5 (Phase 2: §6, Phase 5 audit: §7), how each is tested, and the known gaps.
+This document describes the controls implemented in Phases 1–5 (Phase 2: §6, Phase 5 audit: §7) and version 0.9.0 (§8), how each is tested, and the known gaps.
 "Tested" means a test in `tests/` exercises the behaviour and passed in the run recorded in
 PHASE_1_HANDOFF.md.
 
@@ -213,4 +213,19 @@ docs/DEPENDENCIES.md.
 6. Schedule backups and test a restore; encrypt the backup target.
 7. Re-run `pip-audit` and `npm audit` on every update.
 
-Report security issues privately to the project maintainers, not in public issues.
+Report security issues privately as described in `.github/SECURITY.md`, not in public issues.
+
+## 8. Version 0.9.0 (production-readiness audit)
+
+The findings, the controls with their evidence, the checks that were run and the residual risks of version 0.9.0
+are in docs/SECURITY_AUDIT.md. In short:
+
+* behind the web container and Caddy, the API now records each client's own address. It trusts forwarded
+  addresses only from the Compose network (B2);
+* unsafe production settings stop the API and the worker at start (B4);
+* the interactive API documentation is off in production (B5);
+* administrators can issue single-use password-reset links, which are stored only as hashes (B3);
+* the installable web app keeps no documents, reports or API responses on devices.
+
+CI checks the Python and npm dependencies (pip-audit, npm audit) and scans the whole git history for
+credentials (gitleaks) on every push (docs/GITHUB_RELEASE_GUIDE.md).

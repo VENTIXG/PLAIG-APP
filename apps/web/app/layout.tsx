@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import { PwaBoot } from "@/components/Pwa";
 import { QueryProvider } from "@/lib/query";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "AcademicGuard", template: "%s · AcademicGuard" },
   description: "Similarity, AI-writing and integrity analysis for human review",
+  applicationName: "AcademicGuard",
   robots: { index: false, follow: false },
+  // iPhone and iPad: "Add to Home Screen" opens the app in its own window (manifest: app/manifest.ts)
+  appleWebApp: { capable: true, title: "AcademicGuard", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -26,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>
+        <PwaBoot />
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
