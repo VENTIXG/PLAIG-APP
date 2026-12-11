@@ -24,7 +24,10 @@ CI jobs (nothing is mocked; the passwords in the workflow belong to throw-away s
 
 When a step fails, `scripts/ci/step.sh` repeats the last 60 lines of its output as an error annotation on the
 commit, so the reason is visible on the pull request without opening the log. The Docker job also adds notices
-with the OCR check and the acceptance results. Failed E2E and Docker runs also
+with the OCR check and the acceptance results. The two steps that only download packages (the OCR engine in the
+Python job, the Playwright browser in the End-to-end job) are repeated up to three times, 30 seconds apart, if a
+package mirror fails (`scripts/ci/retry.sh`); this was added after a runner's apt mirror answered 403 once. Tests
+are never repeated: a failing test fails the run. Failed E2E and Docker runs also
 keep their logs as a downloadable artifact for 7 days (synthetic test data only).
 
 **Dependabot pull requests.** Treat each one as an ordinary change: merge it only when all five CI checks are

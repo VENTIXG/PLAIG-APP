@@ -56,9 +56,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: OCR engine with Greek and English data (as in the production image)
+        # downloads only: repeated up to 3 times if a package mirror is briefly unavailable (scripts/ci/retry.sh)
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng
+          scripts/ci/retry.sh 3 30 sudo apt-get update -q
+          scripts/ci/retry.sh 3 30 sudo apt-get install -y -q --no-install-recommends \
+            tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng
       - name: Install uv
         run: python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
       - uses: actions/cache@v4
@@ -164,7 +166,10 @@ jobs:
         run: ../../scripts/ci/step.sh "API types" bash -ec 'npm run gen:api; git diff --exit-code -- lib/api-schema.ts'
       - name: Install Chromium (full browser and headless shell) with its system libraries
         working-directory: apps/web
-        run: ../../scripts/ci/step.sh "Playwright browsers" npx playwright install --with-deps chromium
+        # downloads only: repeated up to 3 times if a package mirror is briefly unavailable (scripts/ci/retry.sh)
+        run: >-
+          ../../scripts/ci/step.sh "Playwright browsers"
+          ../../scripts/ci/retry.sh 3 30 npx playwright install --with-deps chromium
       - name: Production build of the web app
         working-directory: apps/web
         run: ../../scripts/ci/step.sh "next build" npm run build

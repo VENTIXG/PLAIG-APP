@@ -1,7 +1,10 @@
 # gitleaks findings that were reviewed and are not secrets, one fingerprint (commit:file:rule:line) per line.
 # Never add a real credential here: remove it, rotate it, and only then think about the history.
+# Describe each finding in words; do not quote the flagged line, or gitleaks flags this file as well.
 #
-# A synthetic token ("AbCdEf0123456789_-…") in the unit test of the reset-link parser.
+# A synthetic token in the unit test of the reset-link parser.
 f97e3d1c295410b40f87ebbba63d1f121a925354:apps/web/tests/reset-token.test.ts:generic-api-key:5
-# A variable name, not a value: `"--password-stdin", stdin=other_pw` in the acceptance test script.
+# A variable name, not a value, in the acceptance test script (the new password is sent on standard input).
 4c4501b803e80ae9743df79c9c5b3f8eed686be6:scripts/acceptance_test.py:generic-api-key:181
+# The first version of this file quoted the line above in a comment.
+4120732452045642834d2807b4bc622fd7049920:.gitleaksignore:generic-api-key:6
