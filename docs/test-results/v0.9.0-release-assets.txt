@@ -1,0 +1,31 @@
+# Release files of commit f97e3d1 built with scripts/release.py (the commands of the CI job Docker and the release workflow), Fri Dec 11 15:06:14 UTC 2026
+$ python3 scripts/release.py assets f97e3d1 OUT
+OUT/academicguard-0.9.0-source.tar.gz  (4368730 bytes)
+OUT/academicguard-0.9.0-python-sbom.cdx.json  (19070 bytes)
+OUT/academicguard-0.9.0-web-sbom.cdx.json  (44876 bytes)
+OUT/SHA256SUMS  (311 bytes)
+EXIT 0
+$ ls -l OUT
+311 SHA256SUMS
+19070 academicguard-0.9.0-python-sbom.cdx.json
+4368730 academicguard-0.9.0-source.tar.gz
+44876 academicguard-0.9.0-web-sbom.cdx.json
+$ cat SHA256SUMS
+854383c9c59262773a2c60aab4b7411fe884c6e86a59d0bbb7a96319f8c8273f  academicguard-0.9.0-python-sbom.cdx.json
+1c1c2bfa67b2e65f5aa013041f747929c47b83ea62e32f40b3268fff6dd4e1ac  academicguard-0.9.0-source.tar.gz
+2a4bf21e03548f5a4b58916c3691ca5aa27af9826fd6cd17cc655d01df36975f  academicguard-0.9.0-web-sbom.cdx.json
+$ (cd OUT && sha256sum -c SHA256SUMS)
+academicguard-0.9.0-python-sbom.cdx.json: OK
+academicguard-0.9.0-source.tar.gz: OK
+academicguard-0.9.0-web-sbom.cdx.json: OK
+EXIT 0
+$ tar -tzf academicguard-0.9.0-source.tar.gz | grep -c .   (entries)
+536
+$ tar -tzf … | grep -E "(^|/)\.env$|/var/|node_modules|\.venv"   (must be empty)
+(none)
+$ SBOM component counts
+python CycloneDX 1.5 64 components
+web CycloneDX 1.5 30 components
+$ python3 scripts/release.py assets f97e3d1 OUT   (OUT not empty: must refuse)
+release check failed: OUT is not empty
+EXIT 1
