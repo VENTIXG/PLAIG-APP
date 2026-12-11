@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const u = require('./util.cjs');
-const { cliError } = require('./stack.cjs');
+const { cliError, LocalStack } = require('./stack.cjs');
 
 test('server addresses are normalised to an origin and refuse credentials and other schemes', () => {
   assert.equal(u.normalizeServerUrl(' ag.example.edu '), 'https://ag.example.edu');
@@ -79,4 +79,19 @@ test('CLI errors pass on the message and code only', () => {
   const err = cliError({ stderr: 'Traceback...\nerror: WEAK_PASSWORD: Password must be at least 12 characters {}\n' });
   assert.equal(err.code, 'WEAK_PASSWORD');
   assert.equal(err.message, 'WEAK_PASSWORD: Password must be at least 12 characters {}');
+});
+
+test('a data folder of another PostgreSQL major version is refused and left untouched', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pgver-'));
+  try {
+    fs.mkdirSync(path.join(dataDir, 'pgdata'));
+    fs.writeFileSync(path.join(dataDir, 'pgdata', 'PG_VERSION'), '17\n');
+    const stack = (pgMajor) => new LocalStack({ rt: { pgMajor }, dataDir, logDir: dataDir, secrets: {}, nodeExe: 'node', log: () => {} });
+    assert.doesNotThrow(() => stack('17').checkDatabaseVersion());
+    assert.doesNotThrow(() => stack(null).checkDatabaseVersion()); // a bundle without the field (development)
+    assert.throws(() => stack('18').checkDatabaseVersion(), /PostgreSQL 17.*PostgreSQL 18.*δεν άλλαξαν/s);
+    assert.equal(fs.readFileSync(path.join(dataDir, 'pgdata', 'PG_VERSION'), 'utf8'), '17\n');
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });

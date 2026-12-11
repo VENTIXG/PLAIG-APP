@@ -326,9 +326,9 @@ jobs:
         run: |
           uv python install "$PYTHON_VERSION"
           python_home=$(dirname "$(uv python find "$PYTHON_VERSION" --managed-python)")
-          pg_home="${PGROOT:-$(ls -d "/c/Program Files/PostgreSQL/"* | sort -V | tail -1)}"
+          pg_home="${PGROOT:-C:/Program Files/PostgreSQL/17}"   # the major version is pinned: see --pg-major
           echo "Python: $python_home  PostgreSQL: $pg_home"
-          node desktop/scripts/bundle-runtime.mjs --python "$python_home" --pg "$pg_home" \
+          node desktop/scripts/bundle-runtime.mjs --python "$python_home" --pg "$pg_home" --pg-major 17 \
             --tesseract "C:/Program Files/Tesseract-OCR/tesseract.exe" --tessdata "$RUNNER_TEMP/tessdata"
           du -sh desktop/runtime/*
       - name: Windows installer (NSIS, unsigned)

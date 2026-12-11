@@ -94,6 +94,17 @@ class LocalStack {
     return fs.existsSync(path.join(this.pgData, 'PG_VERSION'));
   }
 
+  /** A data folder opens only with the PostgreSQL major version that created it: refuse, never touch the data. */
+  checkDatabaseVersion() {
+    if (!this.rt.pgMajor) return;
+    const made = fs.readFileSync(path.join(this.pgData, 'PG_VERSION'), 'utf8').trim();
+    if (made !== String(this.rt.pgMajor)) {
+      throw new Error(`Τα δεδομένα δημιουργήθηκαν με PostgreSQL ${made}, ενώ αυτή η έκδοση της εφαρμογής έχει PostgreSQL ` +
+        `${this.rt.pgMajor}. Τα δεδομένα δεν άλλαξαν. Εγκαταστήστε ξανά την προηγούμενη έκδοση της εφαρμογής ` +
+        `ή επαναφέρετε ένα αντίγραφο ασφαλείας (docs/WINDOWS_APP.md).`);
+    }
+  }
+
   async initDatabase() {
     this.log('Creating the database (first start)');
     fs.mkdirSync(this.dataDir, { recursive: true });
@@ -241,6 +252,7 @@ class LocalStack {
     }
     step('database');
     if (!this.hasDatabase()) await this.initDatabase();
+    else this.checkDatabaseVersion();
     await this.startDatabase();
 
     step('migrate');

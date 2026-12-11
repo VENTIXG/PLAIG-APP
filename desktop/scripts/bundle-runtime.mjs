@@ -32,6 +32,9 @@ const { values: opt } = parseArgs({
     pg: { type: 'string' },
     tesseract: { type: 'string' },
     tessdata: { type: 'string' },
+    // the PostgreSQL major version the bundle must have: a data folder made by one major version does not open
+    // with another, so an update must never change it unnoticed (an upgrade needs pg_upgrade or dump/restore)
+    'pg-major': { type: 'string' },
     'link-pg': { type: 'boolean', default: false },
     'link-tesseract': { type: 'boolean', default: false },
   },
@@ -98,6 +101,10 @@ for (const tool of ['initdb', 'pg_ctl', 'postgres', 'psql', 'createdb', 'pg_dump
   if (!fs.existsSync(path.join(pgBin, isWin ? `${tool}.exe` : tool))) fail(`PostgreSQL program missing: ${tool}`);
 }
 manifest.versions.postgresql = sh(path.join(pgBin, isWin ? 'postgres.exe' : 'postgres'), ['--version']);
+const pgMajor = /\(PostgreSQL\)\s+(\d+)/.exec(manifest.versions.postgresql)?.[1];
+if (!pgMajor) fail(`Cannot read the PostgreSQL version: ${manifest.versions.postgresql}`);
+if (opt['pg-major'] && opt['pg-major'] !== pgMajor) fail(`PostgreSQL ${pgMajor} found, ${opt['pg-major']} required (--pg-major)`);
+manifest.pgMajor = pgMajor;
 
 // ---- Tesseract (OCR) -----------------------------------------------------------------------------------
 if (opt.tesseract) {

@@ -119,6 +119,7 @@ function readRuntime(runtimeDir) {
     tessdata: abs(raw.tessdata),
     web: abs(raw.web),
     app: abs(raw.app),
+    pgMajor: raw.pgMajor ?? null,
     versions: raw.versions ?? {},
   };
   for (const key of ['python', 'pgBin', 'web', 'app']) {

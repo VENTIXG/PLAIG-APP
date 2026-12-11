@@ -88,3 +88,7 @@ Grouped by area. Each is either measured, tested or a design boundary; none is h
 34. Fixed local ports 47330 (web) and 47331 (API): the app does not start if another program uses them.
 35. The remote ("institution server") mode is tested by unit tests and by the refusal of a non-AcademicGuard
     address in the end-to-end test. Opening a real remote server from the app has no automated test.
+36. The Windows app bundles **PostgreSQL 17** (the build refuses any other major version: `--pg-major 17`). A data
+    folder opens only with the major version that created it, so the app refuses to start rather than touch it if
+    the versions differ. Moving to a later major version will need an upgrade step (`pg_upgrade` or a restore
+    from a backup), which is not implemented.
