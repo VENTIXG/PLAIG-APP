@@ -1,0 +1,65 @@
+{
+  "id": "criteria-aidetect-2",
+  "written_before_test_evaluation": true,
+  "written_before_development_results": true,
+  "written_at": "2026-12-11T22:15Z",
+  "purpose": "Pre-registered conditions under which a model of family aidetect-2 (detectors whose inputs are token statistics of open language models) may be registered as 'validated' for a language. Fixed before any development result was looked at and before any test window was scored; never changed afterwards for the same model version.",
+  "unit_of_analysis": "window: 100-300 words, the first window of each source document (one window per document, so windows are independent)",
+  "splits": {
+    "rule": "split = 'dev' if int(sha256(group)[:8], 16) % 100 < 50 else 'test'; group = one source document (or one prompt, where a dataset has several answers to one prompt)",
+    "dev": "method selection, training, calibration and thresholds; only CALIBRATION sources (below)",
+    "test": "scored once, after the model artefact and its thresholds are frozen"
+  },
+  "sources": {
+    "el": {
+      "calibration_human": ["el-wikipedia", "el-legal", "el-scipar", "el-greekreddit"],
+      "calibration_ai": ["el-gpt4-selfinstruct", "el-eu-instruct"],
+      "held_out_human": ["el-civics-textbook", "el-demosqa"],
+      "held_out_ai": ["el-civics-chatgpt", "el-tagengo-gpt4"]
+    },
+    "en": {
+      "calibration_human": ["en-persuade", "en-hc3"],
+      "calibration_ai": ["en-hc3", "en-tagengo-gpt4"],
+      "held_out_human": ["en-scipar-nonnative"],
+      "held_out_ai": ["en-dropslop-essays"]
+    },
+    "held_out_rule": "Held-out sources are never used for method selection, training, calibration or thresholds; their dev half is not scored or looked at; only their test half is scored, in the final evaluation."
+  },
+  "operating_point": {
+    "ai_threshold_rule": "On DEV windows of the calibration human sources: the lowest score threshold at which the pooled false-positive rate is <= 0.005 AND the false-positive rate of every calibration human source is <= 0.01. Expressed as a calibrated probability (Platt scaling fitted on dev calibration windows).",
+    "low_threshold_rule": "calibrated probability 0.2, or the ai threshold if that is lower",
+    "window_labels": {
+      "ai_consistent": "p >= ai_threshold",
+      "inconclusive": "low_threshold <= p < ai_threshold",
+      "not_flagged": "p < low_threshold"
+    }
+  },
+  "requirements_per_language": {
+    "min_human_test_windows": 1000,
+    "min_ai_test_windows": 1000,
+    "calibration_sources_test": {
+      "pooled_human_false_positive_rate_max": 0.01,
+      "pooled_human_false_positive_rate_wilson95_upper_max": 0.02,
+      "expected_calibration_error_max": 0.05
+    },
+    "every_human_source_test": {
+      "description": "each human test source with >= 100 windows, calibration and held-out alike",
+      "false_positive_rate_max": 0.03
+    },
+    "all_human_test_pooled_false_positive_rate_max": 0.02,
+    "all_sources_roc_auc_min": 0.9,
+    "all_ai_test_recall_at_operating_point_min": 0.5,
+    "pseudo_document_test": {
+      "description": "test human windows of one source concatenated (in a fixed order) into documents of 3 windows; a document is a false positive if the engine labels any window ai_consistent",
+      "document_false_positive_rate_max": 0.05
+    }
+  },
+  "reporting_without_gating": [
+    "recall per AI source and per generator, including held-out generators",
+    "false-positive rate per human source with Wilson-95 % interval",
+    "same-prompt pairs (el-civics: textbook answer vs ChatGPT answers to the same question)",
+    "breakdown by window length (100-149, 150-199, 200-300 words)",
+    "comparison with aidetect-en 1.0.0 (n-gram model) on the same test windows"
+  ],
+  "consequence": "If any requirement fails for a language, the model is NOT registered as validated for that language and the engine keeps reporting insufficient_data / model_unavailable for it, with no percentage. The failure is documented. Thresholds are not relaxed for the same version; a new version needs new pre-registered criteria and new, untouched test data."
+}
