@@ -364,6 +364,14 @@ jobs:
         run: |
           ../scripts/ci/step.sh "Desktop E2E" npx playwright test --config e2e/playwright.config.mjs
           python -c "import json,sys; print('::notice title=Windows desktop app (installed, one-PC mode)::' + json.dumps(json.load(open(sys.argv[1], encoding='utf-8')), ensure_ascii=False))" "$AG_E2E_REPORT"
+      - name: Desktop app logs (start-up times; synthetic test data only)
+        if: always()
+        shell: bash
+        run: |
+          logs="$RUNNER_TEMP/desktop-profile/logs"
+          [ -d "$logs" ] || exit 0
+          grep -E "after start|Ready on|PostgreSQL running|exited|failed|Error" "$logs/main.log" || true
+          for f in "$logs"/*.log; do echo "=== $(basename "$f") (last 40 lines)"; tail -n 40 "$f"; done
       - name: Uninstall silently (the data folder is kept by design)
         shell: pwsh
         run: |

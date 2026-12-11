@@ -250,14 +250,19 @@ class LocalStack {
         throw new Error(`Η θύρα ${port} του υπολογιστή χρησιμοποιείται από άλλο πρόγραμμα. Κλείστε το και ξεκινήστε ξανά την εφαρμογή.`);
       }
     }
+    const t0 = Date.now();
+    const took = (what) => this.log(`${what} (${((Date.now() - t0) / 1000).toFixed(1)} s after start)`);
     step('database');
     if (!this.hasDatabase()) await this.initDatabase();
     else this.checkDatabaseVersion();
     await this.startDatabase();
+    took('Database ready');
 
     step('migrate');
     await this.cli(['migrate']);
+    took('Migrations done');
     await this.cli(['recover-jobs']);
+    took('Interrupted jobs checked');
 
     step('services');
     const env = this.env();
@@ -280,7 +285,9 @@ class LocalStack {
     this.startService('web', this.nodeExe, [path.join(this.rt.web, 'server.js')], { cwd: this.rt.web, env: webEnv });
 
     await this.waitFor(`${this.apiUrl}/api/v1/system/health`, 'The API', 180_000);
+    took('API ready');
     await this.waitFor(`${this.webUrl}/login`, 'The web interface', 120_000);
+    took('Web interface ready');
     step('ready');
     this.log(`Ready on ${this.webUrl}`);
   }

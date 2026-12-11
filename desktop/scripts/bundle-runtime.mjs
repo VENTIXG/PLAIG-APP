@@ -82,6 +82,10 @@ const appDir = path.join(out, 'app');
 fs.mkdirSync(appDir, { recursive: true });
 fs.copyFileSync(path.join(root, 'alembic.ini'), path.join(appDir, 'alembic.ini'));
 copy(path.join(root, 'migrations'), path.join(appDir, 'migrations'), (s) => !s.includes('__pycache__'));
+// Bytecode for every module (standard library, packages, migrations), written once here: the app runs with
+// PYTHONDONTWRITEBYTECODE, so without it each process would compile the standard library again at every start.
+// "unchecked-hash" .pyc files stay valid whatever timestamps the installer gives the files (the bundle never changes).
+sh(python, ['-I', '-m', 'compileall', '-q', '-f', '-j', '0', '--invalidation-mode', 'unchecked-hash', pyDir, path.join(appDir, 'migrations')]);
 copy(path.join(root, 'ml', 'artifacts'), path.join(appDir, 'ml', 'artifacts'));
 manifest.app = 'app';
 
