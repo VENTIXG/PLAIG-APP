@@ -255,6 +255,16 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks
+        # On a finding, print where it is (rule, file, line, commit, fingerprint), never the value: the log is public.
         run: |
-          scripts/ci/step.sh "gitleaks" docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 \
-            git --redact --no-banner --config /repo/.gitleaks.toml /repo
+          mkdir -p "$RUNNER_TEMP/gitleaks" && chmod 777 "$RUNNER_TEMP/gitleaks"
+          scripts/ci/step.sh "gitleaks" bash -c '
+            status=0
+            docker run --rm -v "$PWD:/repo" -v "$RUNNER_TEMP/gitleaks:/out" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 \
+              git --redact --no-banner --config /repo/.gitleaks.toml \
+              --report-format json --report-path /out/report.json /repo || status=$?
+            if [ -s "$RUNNER_TEMP/gitleaks/report.json" ]; then
+              jq -r ".[] | \"\(.RuleID)  \(.File):\(.StartLine)  commit \(.Commit[0:12])  fingerprint \(.Fingerprint)\"" \
+                "$RUNNER_TEMP/gitleaks/report.json"
+            fi
+            exit "$status"'
