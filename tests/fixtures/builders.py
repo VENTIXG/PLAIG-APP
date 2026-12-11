@@ -12,7 +12,8 @@ import os
 import zipfile
 from pathlib import Path
 
-FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+# DejaVu (Greek and Latin): the Debian/Ubuntu package by default; AG_TEST_FONT_DIR elsewhere (the Windows CI job)
+FONT_DIR = os.environ.get("AG_TEST_FONT_DIR", "/usr/share/fonts/truetype/dejavu")
 FONT_REGULAR = os.path.join(FONT_DIR, "DejaVuSans.ttf")
 FONT_BOLD = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
 

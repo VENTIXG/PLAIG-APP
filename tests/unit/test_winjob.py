@@ -19,7 +19,8 @@ def test_memory_limit_stops_the_child_and_is_reported():
     from ag_docproc.winjob import Job
 
     with Job(memory_bytes=128 * 1024 * 1024, cpu_seconds=60) as job:
-        proc = _child("b = bytearray(512 * 1024 * 1024)")
+        # grows step by step, as an extraction does, until the job refuses more memory
+        proc = _child("chunks = []\nwhile True: chunks.append(bytearray(4 * 1024 * 1024))")
         job.assign(proc.pid)
         _, err = proc.communicate(b"go\n", timeout=60)
         assert proc.returncode != 0

@@ -282,6 +282,13 @@ jobs:
         run: python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
       - name: Install the locked Python dependencies
         run: scripts/ci/step.sh "uv sync" uv sync --frozen --all-groups
+      - name: DejaVu fonts for the test fixtures (Greek PDFs and scanned pages; Linux has them as a package)
+        run: |
+          scripts/ci/retry.sh 3 15 curl -sSfL -o "$RUNNER_TEMP/dejavu.zip" \
+            https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.zip
+          echo "7576310b219e04159d35ff61dd4a4ec4cdba4f35c00e002a136f00e96a908b0a  $RUNNER_TEMP/dejavu.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/dejavu.zip" -d "$RUNNER_TEMP"
+          echo "AG_TEST_FONT_DIR=$RUNNER_TEMP/dejavu-fonts-ttf-2.37/ttf" >> "$GITHUB_ENV"
       - name: Python unit tests on Windows (extraction sandbox with Job Objects included)
         run: scripts/ci/step.sh "pytest (Windows)" .venv/Scripts/python -m pytest -q -p no:cacheprovider tests/unit
       - name: Tesseract OCR (UB Mannheim build via Chocolatey) and pinned Greek and English language data
