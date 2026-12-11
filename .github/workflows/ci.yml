@@ -34,7 +34,10 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        # PostgreSQL 16 and Valkey 8 from registries other than Docker Hub, whose outages failed CI runs: the
+        # Docker Official Image mirror on Amazon ECR Public and the Valkey project's own GitHub registry. The tests
+        # use no pgvector feature (Compose keeps pgvector/pgvector:pg16).
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: academicguard
           POSTGRES_PASSWORD: ci-throwaway
@@ -44,7 +47,7 @@ jobs:
           --health-cmd "pg_isready -U academicguard -d academicguard_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
-        image: valkey/valkey:8-alpine
+        image: ghcr.io/valkey-io/valkey:8-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
@@ -127,7 +130,10 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        # PostgreSQL 16 and Valkey 8 from registries other than Docker Hub, whose outages failed CI runs: the
+        # Docker Official Image mirror on Amazon ECR Public and the Valkey project's own GitHub registry. The tests
+        # use no pgvector feature (Compose keeps pgvector/pgvector:pg16).
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: academicguard
           POSTGRES_PASSWORD: ci-throwaway
@@ -137,7 +143,7 @@ jobs:
           --health-cmd "pg_isready -U academicguard -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
-        image: valkey/valkey:8-alpine
+        image: ghcr.io/valkey-io/valkey:8-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20

@@ -88,3 +88,27 @@ def test_ocr_of_a_scanned_page_inside_and_outside_the_job(fx):
         results["job" if isolate else "no job"] = (str(r.status), [p.status for p in r.pages],
                                                    [(w.code, w.message) for w in r.warnings], "Καλημέρα" in r.raw_text)
     assert all(found for *_, found in results.values()), results
+
+
+def test_tesseract_tsv_is_read_on_windows(fx, tmp_path):
+    """The OCR adapter's own call (environment, arguments, TSV parsing) on a rendered scanned page."""
+    import os
+
+    import pypdfium2 as pdfium
+    from ag_docproc.ocr import TesseractOcr, _ocr_env, _parse_tsv
+
+    ocr = TesseractOcr()
+    if not ocr.status().available:
+        pytest.skip("Tesseract with ell+eng not available")
+    img = tmp_path / "page.png"
+    pdf = pdfium.PdfDocument(str(fx("scanned.pdf")))
+    pdf[0].render(scale=300 / 72).to_pil().save(img)
+    pdf.close()
+    runs = {}
+    for name, env in (("adapter env", _ocr_env()), ("full env", dict(os.environ))):
+        proc = subprocess.run([ocr._resolve(), str(img), "stdout", "-l", "ell+eng", "--psm", "3", "tsv"],
+                              capture_output=True, timeout=120, env=env)
+        out = proc.stdout.decode("utf-8", errors="replace")
+        runs[name] = {"rc": proc.returncode, "stderr": proc.stderr.decode("utf-8", errors="replace")[-400:],
+                      "stdout_head": out[:600], "paragraphs": len(_parse_tsv(out).paragraphs)}
+    assert runs["adapter env"]["paragraphs"] > 0, runs
