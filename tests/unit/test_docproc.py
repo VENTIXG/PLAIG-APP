@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 import zipfile
@@ -179,6 +180,26 @@ def test_pdf_ocr_greek_when_available(fx):
     assert "Καλημέρα" in r.raw_text
     assert r.blocks[0].quality["ocr_confidence"] > 50
     assert_offsets(r)
+
+
+@pytest.mark.ocr
+@pytest.mark.skipif(not HAS_TESSERACT, reason="Tesseract with ell+eng not installed")
+def test_pdf_ocr_with_a_language_folder_without_configs(fx, tmp_path, monkeypatch):
+    """The Windows app bundles only the .traineddata files (no tessdata/configs): OCR must not need them."""
+    import re
+    import subprocess
+
+    listing = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True).stdout
+    system_dir = re.search(r'"(.+?)"', listing.splitlines()[0]).group(1)
+    for lang in ("ell", "eng", "osd"):
+        src = os.path.join(system_dir, f"{lang}.traineddata")
+        if os.path.exists(src):
+            shutil.copy(src, tmp_path / f"{lang}.traineddata")
+    assert not (tmp_path / "configs").exists()
+    monkeypatch.setenv("TESSDATA_PREFIX", str(tmp_path))
+    r = extract(fx("scanned.pdf"))
+    assert r.status == ExtractionStatus.COMPLETE, [(w.code, w.message) for w in r.warnings]
+    assert "Καλημέρα" in r.raw_text
 
 
 def test_ocr_status_codes():

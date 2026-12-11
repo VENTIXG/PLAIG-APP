@@ -106,8 +106,8 @@ def test_tesseract_tsv_is_read_on_windows(fx, tmp_path):
     pdf.close()
     runs = {}
     for name, env in (("adapter env", _ocr_env()), ("full env", dict(os.environ))):
-        proc = subprocess.run([ocr._resolve(), str(img), "stdout", "-l", "ell+eng", "--psm", "3", "tsv"],
-                              capture_output=True, timeout=120, env=env)
+        argv = [ocr._resolve(), str(img), "stdout", "-l", "ell+eng", "--psm", "3", "-c", "tessedit_create_tsv=1"]
+        proc = subprocess.run(argv, capture_output=True, timeout=120, env=env)
         out = proc.stdout.decode("utf-8", errors="replace")
         runs[name] = {"rc": proc.returncode, "stderr": proc.stderr.decode("utf-8", errors="replace")[-400:],
                       "stdout_head": out[:600], "paragraphs": len(_parse_tsv(out).paragraphs)}

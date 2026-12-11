@@ -63,6 +63,12 @@ docs/BUGS_AND_FIXES.md. Status of every subsystem: docs/FINAL_PROJECT_STATUS.md.
 
 ### Fixed
 
+- **OCR with a language-data folder of its own.** Tesseract was asked for TSV output through its `tsv` config
+  file, which only a system installation has (`tessdata/configs`). With a bundled language folder (the Windows
+  app, or any `TESSDATA_PREFIX` without `configs`) it printed plain text instead, and scanned pages ended as
+  "no extractable text". TSV is now requested with `-c tessedit_create_tsv=1`. The Linux extraction sandbox
+  also passes `TESSDATA_PREFIX` on, so it uses the language data that the OCR capability check reported.
+
 - **Uploads larger than 10 MB failed** when made through the web address (the normal way): the web server's
   proxy cut request bodies at 10 MB and the request ended with an error after 30 seconds. The proxy limit is
   now `AG_PROXY_MAX_BODY_MB` (MiB, default 110, slightly above the 100 MiB upload maximum), the same value

@@ -95,7 +95,10 @@ class TesseractOcr:
             raise RuntimeError(st.code)
         exe = self._resolve()
         proc = subprocess.run(
-            [exe, image_path, "stdout", "-l", self.languages, "--psm", "3", "tsv"],
+            # TSV is asked for with a variable, not with the "tsv" config file: that file is in the tessdata/configs
+            # folder of a system installation, which a bundled language-data folder (the Windows app) does not have;
+            # without it Tesseract silently prints plain text instead
+            [exe, image_path, "stdout", "-l", self.languages, "--psm", "3", "-c", "tessedit_create_tsv=1"],
             capture_output=True, timeout=self.timeout_seconds, env=_ocr_env(),
         )
         if proc.returncode != 0:

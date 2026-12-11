@@ -109,6 +109,9 @@ def _run_posix(request: dict, limits: SandboxLimits, work: str) -> None:
         "PYTHONHASHSEED": "0",
         "OMP_THREAD_LIMIT": "1",
     }
+    # the language data Tesseract uses inside the sandbox is the one the OCR capability check reported
+    if os.environ.get("TESSDATA_PREFIX"):
+        env["TESSDATA_PREFIX"] = os.environ["TESSDATA_PREFIX"]
     proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
         [sys.executable, "-I", "-m", "ag_docproc.sandbox_runner"],
         stdin=subprocess.PIPE,
