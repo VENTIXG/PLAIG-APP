@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-FROM node:22-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
 # Optional CA bundle for TLS-intercepting proxies (see python.Dockerfile); never baked into the image.
 RUN --mount=type=secret,id=extra_ca,required=false sh -c \
     'if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; npm ci --no-audit --no-fund'
 
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /web
 ENV NEXT_TELEMETRY_DISABLED=1
 # Rewrites are resolved at build time: the API origin must be known here.
@@ -22,7 +22,7 @@ COPY --from=deps /web/node_modules ./node_modules
 COPY apps/web ./
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM node:25-alpine AS runtime
 WORKDIR /web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 RUN addgroup -S web && adduser -S web -G web
