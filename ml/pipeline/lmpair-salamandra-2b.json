@@ -1,0 +1,9 @@
+{
+  "observer": "BSC-LT/salamandra-2b",
+  "observer_revision": "f3a6092c93948fea08ab618388d7b78c40ad63df",
+  "performer": "BSC-LT/salamandra-2b-instruct",
+  "performer_revision": "66b2be1e98fca5764696c1538f240a78f4b15433",
+  "max_tokens": 640,
+  "chunk": 64,
+  "version": "lmstats-1"
+}

@@ -78,8 +78,9 @@ class LMScorer:
         self.observer = AutoModelForCausalLM.from_pretrained(observer_path, dtype=torch.bfloat16).eval()
         self.performer = AutoModelForCausalLM.from_pretrained(performer_path, dtype=torch.bfloat16).eval()
 
-    def features(self, text: str) -> dict[str, float] | None:
-        """Statistics for one window, or None if it has fewer than 2 tokens."""
+    def features(self, text: str, only_binoculars: bool = False) -> dict[str, float] | None:
+        """Statistics for one window, or None if it has fewer than 3 tokens. ``only_binoculars`` computes just
+        ``nll_perf``, ``xent_obs_perf`` and ``bino`` (the same operations, so the same values) and is faster."""
         torch = self._torch
         t = normalize(text, AI_INFERENCE).text
         x = self.tokenizer(t, return_tensors="pt", truncation=True, max_length=self.config.max_tokens)["input_ids"]
@@ -88,7 +89,26 @@ class LMScorer:
         with torch.inference_mode():
             lo_all = self.observer(x).logits[0, :-1]
             lp_all = self.performer(x).logits[0, :-1]
+            if only_binoculars:
+                return binoculars_statistics(torch, lo_all, lp_all, x[0, 1:], self.config.chunk)
             return token_statistics(torch, lo_all, lp_all, x[0, 1:], self.config.chunk)
+
+
+def binoculars_statistics(torch, lo_all, lp_all, y_all, chunk: int = 64) -> dict[str, float]:
+    """``nll_perf``, ``xent_obs_perf`` and ``bino`` only, computed exactly as in ``token_statistics``."""
+    tok_perf, xent = [], []
+    for s0 in range(0, y_all.numel(), chunk):
+        lso = torch.log_softmax(lo_all[s0:s0 + chunk].float(), -1)
+        lsp = torch.log_softmax(lp_all[s0:s0 + chunk].float(), -1)
+        y = y_all[s0:s0 + chunk]
+        po = lso.exp()
+        tok_perf.append(-lsp.gather(1, y[:, None])[:, 0])
+        xent.append(-(po * lsp).sum(-1))
+    tp, xe = torch.cat(tok_perf), torch.cat(xent)
+    out = {"nll_perf": tp.mean().item(), "xent_obs_perf": xe.mean().item(), "bino": (tp.mean() / xe.mean()).item()}
+    if not all(math.isfinite(v) for v in out.values()):
+        raise ValueError("non-finite token statistic")
+    return out
 
 
 def token_statistics(torch, lo_all, lp_all, y_all, chunk: int = 64) -> dict[str, float]:

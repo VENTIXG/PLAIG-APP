@@ -8,10 +8,15 @@ Subcommands:
 * ``score POOL SELECTION.json OUT.jsonl --observer DIR --performer DIR``: computes the ``lmstats-1``
   token statistics of the selected windows with the application's own code
   (``ag_ai_detection.lmstats``). Resumable.
-* ``fit``: fits the detector on DEV windows of the calibration sources only. It then applies Platt
-  calibration and the pre-registered threshold rule, and writes the artefact.
-* ``evaluate``: scores TEST windows against the pre-registered criteria and writes the report
-  (counts and metrics only, never text).
+* ``fit POOL FEATS.jsonl --config LMPAIR.json --models-dir DIR --out-dir DIR --report FIT.json``: per language,
+  from DEV windows of the calibration sources only, Platt calibration of the Binoculars score and the
+  pre-registered threshold rule; writes one artefact per language (format ``aidetect-lm-1``).
+* ``evaluate POOL FEATS.jsonl --artifact A.json ... --report EVAL.json``: TEST windows against the
+  pre-registered criteria (counts and metrics only, never text).
+
+The detector is the Binoculars score alone (``s = -bino``, higher is more AI-like). No feature is
+learned from the data: the score is fixed by the method, only its calibration (two Platt parameters) and the
+threshold are fitted, which limits the researcher degrees of freedom on small development data.
 
 Labels come from the datasets' documentation (see each manifest); nothing is inferred from detector output.
 """
@@ -183,7 +188,8 @@ def build_pool(raw: Path) -> list[dict]:  # noqa: C901 - one loader block per so
 
 
 # ------------------------------------------------------------------------------------------ score
-def score(pool: Path, selection: Path, out: Path, observer: str, performer: str, config: dict) -> None:
+def score(pool: Path, selection: Path, out: Path, observer: str, performer: str, config: dict,
+          only_binoculars: bool = False) -> None:
     import pyarrow.parquet as pq
     from ag_ai_detection.lmstats import LMPairConfig, LMScorer
 
@@ -197,11 +203,333 @@ def score(pool: Path, selection: Path, out: Path, observer: str, performer: str,
     scorer = LMScorer(cfg, observer, performer, threads=4)
     with out.open("a", encoding="utf-8") as fo:
         for n, r in enumerate(rows):
-            f = scorer.features(r["text"])
+            f = scorer.features(r["text"], only_binoculars=only_binoculars)
             fo.write(json.dumps({"id": r["id"], **(f or {"error": "too_short"})}) + "\n")
             fo.flush()
             if n % 100 == 0:
                 print(n, flush=True)
+
+
+# ------------------------------------------------------------------------------------------- fit
+ARTIFACT_FORMAT = "aidetect-lm-1"
+SCORE = "bino"
+EPS = 1e-6  # the threshold sits this far above the boundary human score (score units, about 0.5-1.3)
+
+
+def _load_feats(paths: list[Path]) -> dict[str, dict]:
+    feats: dict[str, dict] = {}
+    for path in paths:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                feats[r["id"]] = r
+    return feats
+
+
+def _windows(pool: Path, lang: str, split: str, kinds: tuple[str, ...]) -> list[dict]:
+    """Windows of one language and split from the sources of the given kinds (calibration_human, ...).
+    Text is dropped: nothing below needs it."""
+    import pyarrow.parquet as pq
+
+    src = json.loads(CRITERIA.read_text(encoding="utf-8"))["sources"][lang]
+    want = {(("human" if k.endswith("_human") else "ai"), s): k for k in kinds for s in src[k]}
+    cols = ["id", "lang", "cat", "source", "generator", "group", "split", "era", "words"]
+    out = []
+    for r in pq.read_table(pool, columns=cols).to_pylist():
+        k = want.get((r["cat"], r["source"]))
+        if r["lang"] == lang and r["split"] == split and k:
+            out.append({**r, "kind": k})
+    return out
+
+
+def _score(feats: dict[str, dict], ws: list[dict]):
+    import numpy as np
+
+    missing = [w["id"] for w in ws if w["id"] not in feats or SCORE not in feats[w["id"]]]
+    if missing:
+        raise SystemExit(f"{len(missing)} windows have no {SCORE} feature; score them first")
+    return np.array([-feats[w["id"]][SCORE] for w in ws], dtype=float)
+
+
+def sigmoid(z):
+    import numpy as np
+
+    return 1.0 / (1.0 + np.exp(-z))
+
+
+def platt(s, y) -> tuple[float, float]:
+    from sklearn.linear_model import LogisticRegression
+
+    lr = LogisticRegression(C=1e6, solver="lbfgs", max_iter=1000)
+    lr.fit(s.reshape(-1, 1), y)
+    return float(lr.coef_[0, 0]), float(lr.intercept_[0])
+
+
+def choose_score_threshold(s_h, src_h, pooled_max: float, per_source_max: float) -> tuple[float, dict]:
+    """The lowest score threshold t with pooled FPR(s >= t) <= pooled_max and, for every source,
+    FPR <= per_source_max. FPR(t) only drops just above a human score, so the candidates are the human
+    scores (+EPS) and the lowest human score itself."""
+    import numpy as np
+
+    srcs = sorted(set(src_h))
+    masks = {s: np.array([x == s for x in src_h]) for s in srcs}
+    cands = np.concatenate([[s_h.min()], np.unique(s_h) + EPS])
+    for t in np.sort(cands):
+        flag = s_h >= t
+        per = {s: float(flag[m].mean()) for s, m in masks.items()}
+        if flag.mean() <= pooled_max and all(v <= per_source_max for v in per.values()):
+            return float(t), {"pooled": float(flag.mean()), "per_source": per}
+    raise SystemExit("no threshold satisfies the rule")  # unreachable: above the maximum nothing is flagged
+
+
+def sha256_file(path: Path) -> str:
+    d = hashlib.sha256()
+    with path.open("rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            d.update(b)
+    return d.hexdigest()
+
+
+def fit(pool: Path, feat_paths: list[Path], config: dict, models_dir: Path, out_dir: Path, report: Path,
+        version: str) -> None:
+    import platform
+
+    import numpy as np
+    import sklearn
+
+    crit = json.loads(CRITERIA.read_text(encoding="utf-8"))
+    rule = crit["operating_point"]
+    feats = _load_feats(feat_paths)
+    files = {}
+    for role in ("observer", "performer"):
+        d = models_dir / config[role].replace("/", "__")
+        files[role] = {p.name: sha256_file(p) for p in sorted(d.iterdir()) if p.is_file()}
+    record = {"criteria": crit["id"], "artifact_format": ARTIFACT_FORMAT, "score": f"-{SCORE}",
+              "threshold_rule": rule["ai_threshold_rule"], "low_threshold_rule": rule["low_threshold_rule"],
+              "data": "DEV windows of the calibration sources only (held-out sources and every TEST window unread)",
+              "python": platform.python_version(), "numpy": np.__version__, "sklearn": sklearn.__version__,
+              "languages": {}}
+    for lang in ("el", "en"):
+        ws = _windows(pool, lang, "dev", ("calibration_human", "calibration_ai"))
+        s = _score(feats, ws)
+        y = np.array([0 if w["cat"] == "human" else 1 for w in ws])
+        hm = y == 0
+        src_h = [w["source"] for w, m in zip(ws, hm, strict=True) if m]
+        t, dev_fpr = choose_score_threshold(s[hm], src_h, 0.005, 0.01)
+        a, b = platt(s, y)
+        if a <= 0:
+            raise SystemExit(f"{lang}: Platt slope {a} is not positive")
+        p = sigmoid(a * s + b)
+        p_ai = float(sigmoid(a * t + b))
+        p_low = min(0.2, p_ai)
+        in_gap = int(((s > t - EPS) & (s < t)).sum())
+        recall = {}
+        for src in sorted({w["source"] for w in ws if w["cat"] == "ai"}):
+            m = np.array([w["source"] == src and w["cat"] == "ai" for w in ws])
+            recall[src] = {"n": int(m.sum()), "recall": float((p[m] >= p_ai).mean())}
+        doc = {"format": ARTIFACT_FORMAT, "name": f"aidetect-lm-{lang}", "version": version, "family": "aidetect-2",
+               "languages": [lang], "task": "ai_writing_detection", "criteria": crit["id"],
+               "lm_pair": {**config, "files_sha256": files},
+               "score": {"feature": SCORE, "sign": -1, "description": "s = -bino; higher is more AI-like"},
+               "window": {"min_words": 100, "max_words": 300,
+                          "rule": "first window per document (ml/pipeline/aidetect2.py)"},
+               "calibration": {"method": "platt", "a": a, "b": b, "fitted_on": "dev calibration windows"},
+               "thresholds": {"ai": p_ai, "low": p_low, "ai_score": t}}
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / f"aidetect-lm-{lang}-{version}.json"
+        path.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        record["languages"][lang] = {
+            "artifact": path.name, "artifact_sha256": sha256_file(path),
+            "dev_windows": {"human": int(hm.sum()), "ai": int((~hm).sum())},
+            "dev_windows_per_source": {f"{w_src}/{c}": n for (w_src, c), n in sorted(
+                _count((w["source"], w["cat"]) for w in ws).items())},
+            "platt": {"a": a, "b": b}, "thresholds": doc["thresholds"],
+            "dev_human_fpr_at_threshold": dev_fpr, "dev_ai_recall_at_threshold": recall,
+            "dev_windows_within_eps_below_threshold": in_gap,
+        }
+        print(lang, json.dumps(record["languages"][lang], indent=1))
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _count(it) -> dict:
+    c: dict = {}
+    for k in it:
+        c[k] = c.get(k, 0) + 1
+    return c
+
+
+# -------------------------------------------------------------------------------------- evaluate
+def _label(p: float, th: dict) -> str:
+    return "ai_consistent" if p >= th["ai"] else ("inconclusive" if p >= th["low"] else "not_flagged")
+
+
+def _rate(k: int, n: int) -> dict:
+    from ml.pipeline.metrics import wilson
+
+    lo, hi = wilson(k, n)
+    return {"n": n, "k": k, "rate": round(k / n, 4) if n else None,
+            "wilson95": [None if lo is None else round(lo, 4), None if hi is None else round(hi, 4)]}
+
+
+def evaluate_language(ws: list[dict], s, art: dict, crit: dict, ngram: dict | None) -> dict:  # noqa: C901
+    import numpy as np
+
+    from ml.pipeline.metrics import ece, reliability, roc_auc
+
+    req = crit["requirements_per_language"]
+    th = art["thresholds"]
+    a, b = art["calibration"]["a"], art["calibration"]["b"]
+    p = sigmoid(a * s + b)
+    y = np.array([0 if w["cat"] == "human" else 1 for w in ws])
+    flag = p >= th["ai"]
+    lab = [_label(float(x), th) for x in p]
+    hum, ai = y == 0, y == 1
+    cal = np.array([w["kind"].startswith("calibration") for w in ws])
+    out: dict = {"n_windows": {"human": int(hum.sum()), "ai": int(ai.sum())}, "thresholds": th}
+
+    by_src: dict = {}
+    for (src, cat), _ in sorted(_count((w["source"], w["cat"]) for w in ws).items()):
+        m = np.array([w["source"] == src and w["cat"] == cat for w in ws])
+        kind = ws[int(np.argmax(m))]["kind"]
+        labels = _count(lab[i] for i in np.flatnonzero(m))
+        key = "false_positive" if cat == "human" else "recall"
+        by_src[f"{src}/{cat}"] = {"kind": kind, key: _rate(int(flag[m].sum()), int(m.sum())), "labels": labels,
+                                  "mean_p": round(float(p[m].mean()), 4)}
+    out["per_source"] = by_src
+    gens: dict = {}
+    for g in sorted({w["generator"] for w in ws if w["cat"] == "ai"}):
+        m = np.array([w["cat"] == "ai" and w["generator"] == g for w in ws])
+        gens[g] = _rate(int(flag[m].sum()), int(m.sum()))
+    out["recall_per_generator"] = gens
+    eras: dict = {}
+    for src, era in sorted({(w["source"], w["era"]) for w in ws if w["cat"] == "human"}):
+        m = np.array([w["cat"] == "human" and w["source"] == src and w["era"] == era for w in ws])
+        eras[f"{src}/{era}"] = _rate(int(flag[m].sum()), int(m.sum()))
+    out["false_positive_per_human_source_era"] = eras
+    lengths: dict = {}
+    for lo, hi in ((100, 149), (150, 199), (200, 300)):
+        ml = np.array([lo <= w["words"] <= hi for w in ws])
+        lengths[f"{lo}-{hi}"] = {"false_positive": _rate(int((flag & ml & hum).sum()), int((ml & hum).sum())),
+                                 "recall": _rate(int((flag & ml & ai).sum()), int((ml & ai).sum()))}
+    out["by_length"] = lengths
+
+    # same-prompt pairs: a textbook answer and the ChatGPT answers to the same question (same group)
+    by_group: dict = {}
+    for i, w in enumerate(ws):
+        if w["source"] in ("el-civics-textbook", "el-civics-chatgpt"):
+            by_group.setdefault(w["group"], {"h": [], "a": []})["h" if w["cat"] == "human" else "a"].append(i)
+    pairs = [(hi_, ai_) for g in by_group.values() for hi_ in g["h"] for ai_ in g["a"]]
+    if pairs:
+        out["same_prompt_pairs"] = {
+            "n_pairs": len(pairs), "n_questions": sum(1 for g in by_group.values() if g["h"] and g["a"]),
+            "ai_answer_scored_higher": round(float(np.mean([p[j] > p[i] for i, j in pairs])), 4),
+            "human_not_flagged_and_ai_flagged": int(sum(1 for i, j in pairs if not flag[i] and flag[j])),
+            "both_flagged": int(sum(1 for i, j in pairs if flag[i] and flag[j])),
+            "neither_flagged": int(sum(1 for i, j in pairs if not flag[i] and not flag[j])),
+            "human_flagged_ai_not": int(sum(1 for i, j in pairs if flag[i] and not flag[j])),
+        }
+
+    # pseudo-documents: test human windows of one source, ordered by window id, in documents of 3 windows;
+    # windows are scored independently, so a document is flagged if any of its windows is ai_consistent
+    docs_fp = docs_n = 0
+    per_doc_src: dict = {}
+    for src in sorted({w["source"] for w in ws if w["cat"] == "human"}):
+        idx = sorted((i for i, w in enumerate(ws) if w["cat"] == "human" and w["source"] == src),
+                     key=lambda i: ws[i]["id"])
+        chunks = [idx[k:k + 3] for k in range(0, len(idx) - len(idx) % 3, 3)]
+        fp = sum(1 for c in chunks if any(flag[i] for i in c))
+        per_doc_src[src] = _rate(fp, len(chunks))
+        docs_fp, docs_n = docs_fp + fp, docs_n + len(chunks)
+    out["pseudo_documents"] = {"pooled": _rate(docs_fp, docs_n), "per_source": per_doc_src}
+
+    calm = cal
+    out["calibration_sources"] = {
+        "false_positive": _rate(int((flag & hum & calm).sum()), int((hum & calm).sum())),
+        "recall": _rate(int((flag & ai & calm).sum()), int((ai & calm).sum())),
+        "ece_10": round(float(ece(y[calm], p[calm])), 4), "reliability": reliability(y[calm], p[calm])}
+    out["held_out_sources"] = {
+        "false_positive": _rate(int((flag & hum & ~calm).sum()), int((hum & ~calm).sum())),
+        "recall": _rate(int((flag & ai & ~calm).sum()), int((ai & ~calm).sum())),
+        "roc_auc": round(float(roc_auc(y[~calm], p[~calm]) or float("nan")), 4)}
+    out["all_sources"] = {"false_positive": _rate(int((flag & hum).sum()), int(hum.sum())),
+                          "recall": _rate(int((flag & ai).sum()), int(ai.sum())),
+                          "roc_auc": round(float(roc_auc(y, p)), 4), "ece_10": round(float(ece(y, p)), 4),
+                          "labels_human": _count(lab[i] for i in np.flatnonzero(hum)),
+                          "labels_ai": _count(lab[i] for i in np.flatnonzero(ai))}
+
+    per_src_ok = {k: v["false_positive"]["rate"] <= req["every_human_source_test"]["false_positive_rate_max"]
+                  for k, v in by_src.items() if k.endswith("/human") and v["false_positive"]["n"] >= 100}
+    cs = out["calibration_sources"]
+    checks = {
+        "min_human_test_windows": int(hum.sum()) >= req["min_human_test_windows"],
+        "min_ai_test_windows": int(ai.sum()) >= req["min_ai_test_windows"],
+        "calibration_sources_pooled_fpr": cs["false_positive"]["rate"]
+        <= req["calibration_sources_test"]["pooled_human_false_positive_rate_max"],
+        "calibration_sources_pooled_fpr_wilson95_upper": cs["false_positive"]["wilson95"][1]
+        <= req["calibration_sources_test"]["pooled_human_false_positive_rate_wilson95_upper_max"],
+        "calibration_sources_ece": cs["ece_10"] <= req["calibration_sources_test"]["expected_calibration_error_max"],
+        "every_human_source_fpr": all(per_src_ok.values()),
+        "all_human_pooled_fpr": out["all_sources"]["false_positive"]["rate"]
+        <= req["all_human_test_pooled_false_positive_rate_max"],
+        "all_sources_roc_auc": out["all_sources"]["roc_auc"] >= req["all_sources_roc_auc_min"],
+        "all_ai_recall": out["all_sources"]["recall"]["rate"] >= req["all_ai_test_recall_at_operating_point_min"],
+        "pseudo_document_fpr": out["pseudo_documents"]["pooled"]["rate"]
+        <= req["pseudo_document_test"]["document_false_positive_rate_max"],
+    }
+    out["every_human_source_fpr_detail"] = per_src_ok
+    out["checks"] = checks
+    out["passed"] = all(checks.values())
+
+    if ngram is not None:  # the n-gram model aidetect-en 1.0.0 on the same windows, at its own threshold
+        q = np.array([ngram[w["id"]] for w in ws])
+        nflag = q >= ngram["__ai__"]
+        cmp_: dict = {}
+        for (src, cat), _ in sorted(_count((w["source"], w["cat"]) for w in ws).items()):
+            m = np.array([w["source"] == src and w["cat"] == cat for w in ws])
+            cmp_[f"{src}/{cat}"] = {"aidetect_lm": _rate(int(flag[m].sum()), int(m.sum())),
+                                    "aidetect_en_1_0_0": _rate(int(nflag[m].sum()), int(m.sum()))}
+        out["comparison_aidetect_en_1_0_0"] = {
+            "threshold": ngram["__ai__"], "per_source": cmp_, "roc_auc": round(float(roc_auc(y, q)), 4),
+            "all_human_false_positive": _rate(int((nflag & hum).sum()), int(hum.sum())),
+            "all_ai_recall": _rate(int((nflag & ai).sum()), int(ai.sum()))}
+    return out
+
+
+def evaluate(pool: Path, feat_paths: list[Path], artifacts: list[Path], report: Path,
+             ngram_artifact: Path | None) -> None:
+    crit = json.loads(CRITERIA.read_text(encoding="utf-8"))
+    feats = _load_feats(feat_paths)
+    rec: dict = {"criteria": crit["id"], "split": "test", "languages": {}}
+    for path in artifacts:
+        art = json.loads(path.read_text(encoding="utf-8"))
+        if art.get("format") != ARTIFACT_FORMAT:
+            raise SystemExit(f"{path}: not an {ARTIFACT_FORMAT} artefact")
+        (lang,) = art["languages"]
+        ws = _windows(pool, lang, "test", ("calibration_human", "calibration_ai", "held_out_human", "held_out_ai"))
+        s = _score(feats, ws)
+        ngram = None
+        if ngram_artifact is not None and lang == "en":
+            ngram = _ngram_scores(pool, ngram_artifact, {w["id"] for w in ws})
+        res = evaluate_language(ws, s, art, crit, ngram)
+        rec["languages"][lang] = {"artifact": path.name, "artifact_sha256": sha256_file(path), **res}
+        print(lang, "passed" if res["passed"] else "FAILED", json.dumps(res["checks"]))
+    if ngram_artifact is not None:
+        rec["ngram_artifact_sha256"] = sha256_file(ngram_artifact)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _ngram_scores(pool: Path, artifact: Path, ids: set[str]) -> dict:
+    import pyarrow.parquet as pq
+    from ag_ai_detection.model import load_artifact
+
+    m = load_artifact(artifact)
+    out: dict = {"__ai__": m.thresholds.ai}
+    for r in pq.read_table(pool, columns=["id", "text"]).to_pylist():
+        if r["id"] in ids:
+            out[r["id"]] = m.predict_text(r["text"])[1]
+    return out
 
 
 def main() -> None:
@@ -217,6 +545,21 @@ def main() -> None:
     s.add_argument("--observer", required=True)
     s.add_argument("--performer", required=True)
     s.add_argument("--config", type=Path, required=True, help="JSON with the LMPairConfig (repos, revisions)")
+    s.add_argument("--only-binoculars", action="store_true")
+    f = sub.add_parser("fit")
+    f.add_argument("pool", type=Path)
+    f.add_argument("feats", type=Path, nargs="+")
+    f.add_argument("--config", type=Path, required=True)
+    f.add_argument("--models-dir", type=Path, required=True, help="local copies of the two models (for sha256)")
+    f.add_argument("--out-dir", type=Path, required=True)
+    f.add_argument("--report", type=Path, required=True)
+    f.add_argument("--version", default="2.0.0")
+    e = sub.add_parser("evaluate")
+    e.add_argument("pool", type=Path)
+    e.add_argument("feats", type=Path, nargs="+")
+    e.add_argument("--artifact", type=Path, action="append", required=True)
+    e.add_argument("--report", type=Path, required=True)
+    e.add_argument("--ngram-artifact", type=Path, help="aidetect-en 1.0.0, for the comparison")
     ns = ap.parse_args()
     if ns.cmd == "pool":
         import pyarrow as pa
@@ -231,7 +574,12 @@ def main() -> None:
         for k in sorted(counts):
             print(*k, counts[k])
     elif ns.cmd == "score":
-        score(ns.pool, ns.selection, ns.out, ns.observer, ns.performer, json.loads(ns.config.read_text()))
+        score(ns.pool, ns.selection, ns.out, ns.observer, ns.performer, json.loads(ns.config.read_text()),
+              ns.only_binoculars)
+    elif ns.cmd == "fit":
+        fit(ns.pool, ns.feats, json.loads(ns.config.read_text()), ns.models_dir, ns.out_dir, ns.report, ns.version)
+    elif ns.cmd == "evaluate":
+        evaluate(ns.pool, ns.feats, ns.artifact, ns.report, ns.ngram_artifact)
 
 
 if __name__ == "__main__":
