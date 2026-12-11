@@ -13,7 +13,8 @@
 # POSTGRES_PASSWORD and AG_SECRET_KEY (CI writes throw-away values); the images named by AG_BACKEND_IMAGE /
 # AG_WEB_IMAGE (default academicguard-backend:local / academicguard-web:local), already built or pulled.
 # Optional: AG_ACCEPTANCE_PROJECT (agci), AG_DOCKER_SUBNET (172.30.253.0/24), AG_API_PORT (8000),
-# AG_WEB_PORT (3000). Exit status: 0 only if every step passed.
+# AG_WEB_PORT (3000); AG_REQUIRE_OCR=1 fails the run when the backend image cannot OCR a scanned Greek and English
+# page (CI sets it: its images are built with OCR). Exit status: 0 only if every step passed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?usage: scripts/docker_acceptance.sh OUT_DIR}"
@@ -31,6 +32,10 @@ if [ -z "$PY" ]; then if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else
 "$PY" -c "import httpx, ag_docproc" 2> /dev/null || {
   echo "$PY cannot import httpx and ag_docproc: run 'uv sync --frozen' first, or set AG_ACCEPTANCE_PYTHON" >&2; exit 2; }
 
+BACKEND="${AG_BACKEND_IMAGE:-academicguard-backend:local}"
+# In GitHub Actions, results also appear as notices on the run page.
+notice() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::notice title=$1::$2"; fi; }
+
 dc() { docker compose -p "$PROJECT" "$@"; }
 finish() {
   dc ps -a --format 'table {{.Service}}\t{{.Status}}' > "$OUT/compose-ps.txt" 2>&1 || true
@@ -40,7 +45,36 @@ finish() {
 dc down -v --remove-orphans > /dev/null 2>&1 || true
 trap finish EXIT
 
-echo "== images: ${AG_BACKEND_IMAGE:-academicguard-backend:local} ${AG_WEB_IMAGE:-academicguard-web:local}"
+echo "== images: $BACKEND ${AG_WEB_IMAGE:-academicguard-web:local}"
+
+echo "== OCR inside the backend image: a scanned page (Greek and English, no text layer) through the extraction sandbox"
+"$PY" - "$OUT/ocr-sample.pdf" <<'PYEOF'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests")
+from fixtures.builders import build_image_only_pdf  # the fixture of the native OCR test
+
+build_image_only_pdf(Path(sys.argv[1]), ["Καλημέρα σε όλους τους φοιτητές", "Academic integrity matters"])
+PYEOF
+ocr_status=0
+ocr_result=$(docker run --rm -v "$OUT/ocr-sample.pdf:/tmp/ocr-sample.pdf:ro" --entrypoint python "$BACKEND" -c '
+import json
+from ag_docproc import DocumentFormat, run_extraction
+r = run_extraction("/tmp/ocr-sample.pdf", DocumentFormat.PDF)
+ok = "Καλημέρα" in r.raw_text and "integrity" in r.raw_text
+print(json.dumps({"status": str(r.status), "warnings": sorted({w.code for w in r.warnings}), "greek_found": "Καλημέρα" in r.raw_text,
+                  "english_found": "integrity" in r.raw_text}, ensure_ascii=False))
+raise SystemExit(0 if ok else 3)') || ocr_status=$?
+echo "$ocr_result"
+if [ "$ocr_status" = 0 ]; then
+  notice "OCR inside the backend image" "$ocr_result"
+elif [ "${AG_REQUIRE_OCR:-}" = 1 ]; then
+  echo "the backend image did not OCR the scanned page, and AG_REQUIRE_OCR=1" >&2; exit 1
+else
+  echo "(OCR is not available in this image, e.g. built with INSTALL_OCR=false; continuing because AG_REQUIRE_OCR is not 1)"
+fi
+
 dc up -d --no-build
 ready=""
 for _ in $(seq 150); do
@@ -63,3 +97,7 @@ echo "== scripts/acceptance_test.py through the web origin"
   --cli "docker compose -p $PROJECT run --rm -T api academicguard" \
   --restart "docker compose -p $PROJECT restart api worker web" \
   --out "$OUT/acceptance.json"
+notice "Docker acceptance test" "$("$PY" -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+print("all_passed=%s; records: %s" % (d["all_passed"], " ".join("%s:%s" % (s["step"], s["outcome"]) for s in d["steps"])))' \
+  "$OUT/acceptance.json")"

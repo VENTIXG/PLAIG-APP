@@ -95,6 +95,8 @@ jobs:
         run: |
           python3 -c "import secrets; print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(24)); print('AG_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
       - name: Acceptance test of exactly these images
+        env:
+          AG_REQUIRE_OCR: "1"
         run: scripts/ci/step.sh "Docker acceptance" scripts/docker_acceptance.sh "$RUNNER_TEMP/acceptance"
       - name: Publish
         id: publish

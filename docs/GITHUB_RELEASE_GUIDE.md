@@ -10,7 +10,7 @@ command is copied from the files in `.github/` and `scripts/`.
 |---|---|---|
 | **CI** (`.github/workflows/ci.yml`) | every push to any branch, every pull request, manually ("Run workflow"), and as the first stage of every release | five jobs, listed below. A red job blocks the release. |
 | **Release** (`.github/workflows/release.yml`) | when a tag `v<version>` is pushed (for example `v0.9.0`) | runs the whole CI again, checks the version, builds and acceptance-tests the container images, publishes them, and creates a **draft** GitHub release |
-| **Dependabot** (`.github/dependabot.yml`) | weekly | opens pull requests that update the locked Python and npm packages, the Docker base images and the GitHub Actions; each pull request runs the full CI; nothing is merged automatically |
+| **Dependabot** (`.github/dependabot.yml`) | weekly | opens pull requests that update the locked Python and npm packages, the Docker base images and the GitHub Actions; each pull request runs the full CI; nothing is merged automatically. New major versions of Python, Node.js, `@types/node` and TypeScript are not proposed (see below) |
 
 CI jobs (nothing is mocked; the passwords in the workflow belong to throw-away service containers):
 
@@ -19,12 +19,22 @@ CI jobs (nothing is mocked; the passwords in the workflow belong to throw-away s
 | Python | version strings agree (`scripts/release.py check`), `ruff check .`, migrations (upgrade to head, `alembic check` for model drift, downgrade to 0003, upgrade again), the whole pytest suite on PostgreSQL 16 and Valkey with real Celery workers and Tesseract OCR (Greek and English data), `pip-audit` of every locked Python package |
 | Web | `npm ci`, `npm run typecheck`, Vitest, `next build`, `npm audit --omit=dev --audit-level=high` |
 | End-to-end | the web API types match the backend (`npm run gen:api` leaves no difference), then `scripts/e2e.sh`: the Playwright suite in Chromium (desktop, phone and tablet viewports) against the real API, worker, database and built web app |
-| Docker | the release files can be built (`scripts/release.py assets`), both Compose profiles and the Caddyfile are valid, the production images build (with OCR), and `scripts/docker_acceptance.sh` runs the 24-step acceptance test through the web origin |
-| Security | `gitleaks` scans the **whole git history** for committed credentials (`.gitleaks.toml`) |
+| Docker | the release files can be built (`scripts/release.py assets`), both Compose profiles and the Caddyfile are valid, the production images build (with OCR), the backend image reads a scanned Greek and English page with OCR (`AG_REQUIRE_OCR=1`), and `scripts/docker_acceptance.sh` runs the 24-step acceptance test through the web origin |
+| Security | `gitleaks` scans the **whole git history** for committed credentials (`.gitleaks.toml`). Findings reviewed as not secrets are listed by fingerprint in `.gitleaksignore`. On a finding, the log shows where it is, never the value |
 
 When a step fails, `scripts/ci/step.sh` repeats the last 60 lines of its output as an error annotation on the
-commit, so the reason is visible on the pull request without opening the log. Failed E2E and Docker runs also
+commit, so the reason is visible on the pull request without opening the log. The Docker job also adds notices
+with the OCR check and the acceptance results. Failed E2E and Docker runs also
 keep their logs as a downloadable artifact for 7 days (synthetic test data only).
+
+**Dependabot pull requests.** Treat each one as an ordinary change: merge it only when all five CI checks are
+green, after reading the updated package's release notes. A new major version of a GitHub Action can change how
+it behaves; the CI run on the pull request shows whether the workflows still work. The runtimes are changed on
+purpose, not by the weekly bot: the project stays on Python 3.12 and on the Node.js 22 LTS line (with
+`@types/node` 22 to match) until the owner decides to move. Moving means changing, together, `pyproject.toml`,
+`infrastructure/docker/python.Dockerfile` or `web.Dockerfile`, `PYTHON_VERSION` or `NODE_VERSION` in both
+workflows, and the documentation, and then running the full CI. Dependabot pull requests opened before this rule
+was added may need to be closed by hand.
 
 Cost: GitHub-hosted runners are free for public repositories. If the repository is made private, the
 minutes count against the account's included Actions minutes (a full CI run uses roughly the sum of the job

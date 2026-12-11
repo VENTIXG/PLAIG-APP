@@ -1,6 +1,10 @@
 # Clean installation of the v0.9.0 images with scripts/docker_acceptance.sh, the script CI and the release workflow run.
-# Runs 1-3 failed in the script's own Python environment (a defect in this work, see BUGS_AND_FIXES.md); run 4 is the
-# result for the final script. (Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)
+# Runs 1-3 failed in the script's own Python environment (a defect in this work, see BUGS_AND_FIXES.md); run 4 passed.
+# Runs 5-6 are the final script, which also runs a scanned page through OCR inside the backend image before starting the
+# stack. These local images are built with INSTALL_OCR=false (the Debian mirrors are not reachable from this sandbox), so
+# run 5 shows the refusal with AG_REQUIRE_OCR=1 and run 6 the full test without it; CI builds the images with OCR and sets
+# AG_REQUIRE_OCR=1 (docs/FINAL_PROJECT_STATUS.md §8).
+# (Compose progress lines such as ' Container x Started' are omitted; nothing else is changed.)
 
 ######## run 1: the script used the system python3 (no httpx)
 # Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 14:54:34 UTC 2026
@@ -136,4 +140,63 @@ none
 24 PASS verify deletion
 EXIT 0
 $ docker volume ls | grep agci   (removed afterwards)
+(none)
+
+######## run 5: the final script with AG_REQUIRE_OCR=1, on images without OCR (must stop before starting anything)
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 15:17 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ AG_REQUIRE_OCR=1 scripts/docker_acceptance.sh OUT   (image built with INSTALL_OCR=false: must stop before starting the stack)
+== images: academicguard-backend:local academicguard-web:local
+== OCR inside the backend image: a scanned page (Greek and English, no text layer) through the extraction sandbox
+{"status": "no_text", "warnings": ["OCR_UNAVAILABLE"], "greek_found": false, "english_found": false}
+the backend image did not OCR the scanned page, and AG_REQUIRE_OCR=1
+EXIT 1
+$ cat OUT/compose-ps.txt   (written by the script's exit handler: no service was started)
+SERVICE   STATUS
+
+######## run 6: the final script without AG_REQUIRE_OCR (GITHUB_ACTIONS=1 set to show the ::notice lines CI prints)
+# Clean installation + acceptance test with scripts/docker_acceptance.sh (the CI script), Fri Dec 11 15:18 UTC 2026
+# images: academicguard-backend:local / academicguard-web:local built from the v0.9.0 working tree (INSTALL_OCR=false)
+$ scripts/docker_acceptance.sh OUT   (AG_REQUIRE_OCR not set)
+== images: academicguard-backend:local academicguard-web:local
+== OCR inside the backend image: a scanned page (Greek and English, no text layer) through the extraction sandbox
+{"status": "no_text", "warnings": ["OCR_UNAVAILABLE"], "greek_found": false, "english_found": false}
+(OCR is not available in this image, e.g. built with INSTALL_OCR=false; continuing because AG_REQUIRE_OCR is not 1)
+== GET /health
+{"status":"ok"}
+== GET /ready
+{"ready":true,"components":{"database":"ok","schema":"ok","broker":"ok","storage":"ok"}}
+== GET http://localhost:3000/login security headers
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-sr
+== no secret material inside the backend image
+none
+== scripts/acceptance_test.py through the web origin
+ 1 PASS start and health
+ 2 PASS create administrator
+ 3 PASS create teacher
+ 4 PASS create classroom
+ 5 PASS create assignment
+ 6 PASS upload reference documents
+ 7 PASS index source repository
+ 8 PASS upload Greek submission
+ 9 PASS extract text
+10 PASS similarity analysis
+11 PASS verify matching intervals
+12 PASS inspect matching source
+13 PASS apply exclusion
+14 PASS verify recalculated similarity
+15 PASS AI analysis / unavailable state
+17 PASS integrity report
+18 PASS export PDF/CSV/JSON and compare with stored values
+20 PASS restart application
+21 PASS verify persistence
+22 PASS unauthorized access
+23 PASS delete submission
+24 PASS verify deletion
+::notice title=Docker acceptance test::all_passed=True; records: 1:PASS 2:PASS 3:PASS 4:PASS 5:PASS 6:PASS 7:PASS 8:PASS 9:PASS 10:PASS 11:PASS 12:PASS 13:PASS 14:PASS 15:PASS 17:PASS 18:PASS 20:PASS 21:PASS 22:PASS 23:PASS 24:PASS
+EXIT 0
+$ docker ps -a; docker volume ls | grep agci   (removed afterwards)
 (none)

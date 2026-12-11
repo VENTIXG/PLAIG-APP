@@ -2,6 +2,8 @@
 # full CI (tests, E2E, Docker acceptance) before it can be merged; nothing is merged automatically.
 # Security updates for known vulnerabilities additionally need "Dependabot security updates" enabled in the
 # repository settings (docs/GITHUB_RELEASE_GUIDE.md).
+# Runtime and toolchain generations are changed deliberately, not by a weekly bot: Python stays on 3.12
+# (CLAUDE.md), Node.js on its LTS line 22 (with @types/node to match), TypeScript on its current major.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -21,11 +23,21 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /infrastructure/docker
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: python
+        versions: [">= 3.13"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
