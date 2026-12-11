@@ -2,7 +2,7 @@
 # One image for the API, the Celery worker and Celery beat (same code, different command).
 # Tesseract is included so OCR capability reporting is identical in the API and the worker;
 # build with --build-arg INSTALL_OCR=false to omit it (OCR then reports OCR_UNAVAILABLE).
-FROM python:3.12-slim-bookworm AS base
+FROM python:3.13-slim-bookworm AS base
 
 ARG INSTALL_OCR=true
 ENV PYTHONDONTWRITEBYTECODE=1 \
