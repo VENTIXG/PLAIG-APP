@@ -62,6 +62,29 @@ Grouped by area. Each is either measured, tested or a design boundary; none is h
     offer it; on iPhone and iPad the installed app has its own sign-in. Nothing works offline except the
     offline page, by design (analyses need the server).
 25. Password recovery uses links created by administrators; no e-mail is sent and there is no self-service.
-26. Published container images are linux/amd64 only; there are no native desktop or mobile packages.
+26. Published container images are linux/amd64 only. The only native package is the Windows app
+    (WINDOWS_APP.md); there are no macOS, Linux desktop or mobile packages.
 27. The release workflow runs for the first time when the owner pushes the first version tag
     (GITHUB_RELEASE_GUIDE.md).
+
+## Windows app (WINDOWS_APP.md)
+
+28. The installer is **not code-signed**: Windows SmartScreen warns before it runs, and the auto-updater does
+    not verify a publisher signature (it checks the SHA-512 in `latest.yml` of the same release).
+29. The download link `releases/latest/download/AcademicGuard-Setup.exe` and the auto-updater only see a
+    published release marked *Latest*; drafts and pre-releases (every 0.x release by default) are invisible
+    to them until the owner publishes one as *Latest*.
+30. One-PC mode serves **only this PC** (127.0.0.1). Other teachers need the server installation. It processes
+    one document at a time (Celery `--pool solo`), and the per-user API rate limits are off (they need Redis).
+    On Windows, Celery's soft and hard task time limits do not apply. The extraction sandbox's own limits
+    (memory, CPU time, wall time) do.
+31. The Windows extraction sandbox uses Job Objects (per-process memory, CPU time, kill-on-close) and has no
+    limit on output file size like Linux's `RLIMIT_FSIZE`. The extracted text is bounded by `AG_MAX_TEXT_CHARS`
+    instead.
+32. Backups from the menu cover the database (`pg_dump`). The uploaded files in `data\storage` must be copied
+    separately, and restoring a dump is a manual step (WINDOWS_APP.md §3).
+33. If the only administrator of a one-PC installation forgets the password, the app has no recovery screen.
+    A second administrator account is the safeguard.
+34. Fixed local ports 47330 (web) and 47331 (API): the app does not start if another program uses them.
+35. The remote ("institution server") mode is tested by unit tests and by the refusal of a non-AcademicGuard
+    address in the end-to-end test. Opening a real remote server from the app has no automated test.

@@ -35,6 +35,7 @@ def versions() -> dict[str, str | None]:
     """Every place that states the product version."""
     lock = json.loads((ROOT / "apps/web/package-lock.json").read_text())
     uv_lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    desktop_lock = json.loads((ROOT / "desktop/package-lock.json").read_text())
     schema = re.search(r"API version (\S+?)\.?$", (ROOT / "apps/web/lib/api-schema.ts").read_text(), re.M)
     return {
         "pyproject.toml": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"],
@@ -43,6 +44,8 @@ def versions() -> dict[str, str | None]:
         "apps/web/package-lock.json packages['']": lock.get("packages", {}).get("", {}).get("version"),
         "uv.lock": next((p["version"] for p in uv_lock.get("package", []) if p["name"] == "academicguard"), None),
         "apps/web/lib/api-schema.ts (npm run gen:api)": schema.group(1) if schema else None,
+        "desktop/package.json": json.loads((ROOT / "desktop/package.json").read_text())["version"],
+        "desktop/package-lock.json": desktop_lock.get("version"),
     }
 
 

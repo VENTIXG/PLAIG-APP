@@ -1,0 +1,73 @@
+"""Windows extraction sandbox (ag_docproc.winjob): run only on Windows (the CI job `windows`)."""
+
+import subprocess
+import sys
+import time
+
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Job Objects")
+
+
+def _child(code: str) -> subprocess.Popen:
+    # the child waits for a line on stdin, so it is in the job before it allocates or computes anything
+    return subprocess.Popen([sys.executable, "-I", "-c", f"import sys; sys.stdin.readline()\n{code}"],
+                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def test_memory_limit_stops_the_child_and_is_reported():
+    from ag_docproc.winjob import Job
+
+    with Job(memory_bytes=128 * 1024 * 1024, cpu_seconds=60) as job:
+        proc = _child("b = bytearray(512 * 1024 * 1024)")
+        job.assign(proc.pid)
+        _, err = proc.communicate(b"go\n", timeout=60)
+        assert proc.returncode != 0
+        assert b"MemoryError" in err
+        assert job.hit_limit()
+
+
+def test_cpu_limit_ends_the_job():
+    from ag_docproc.winjob import Job
+
+    with Job(memory_bytes=512 * 1024 * 1024, cpu_seconds=1) as job:
+        proc = _child("while True: pass")
+        job.assign(proc.pid)
+        start = time.monotonic()
+        proc.communicate(b"go\n", timeout=60)
+        assert proc.returncode != 0
+        assert time.monotonic() - start < 30
+        assert job.hit_limit()
+
+
+def test_closing_the_job_kills_the_child_and_its_children():
+    from ag_docproc.winjob import Job
+
+    job = Job(memory_bytes=512 * 1024 * 1024, cpu_seconds=60)
+    proc = _child("import subprocess, sys, time\n"
+                  "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                  "time.sleep(120)")
+    job.assign(proc.pid)
+    proc.stdin.write(b"go\n")
+    proc.stdin.flush()
+    time.sleep(1.5)
+    job.close()
+    proc.wait(timeout=15)
+    assert proc.returncode != 0
+
+
+def test_extraction_runs_inside_the_job(fx):
+    from ag_docproc import DocumentFormat, run_extraction
+
+    r = run_extraction(str(fx("greek_english.pdf")), DocumentFormat.PDF)
+    assert any("\u0370" <= ch <= "\u03ff" for ch in r.raw_text)  # the Greek text of the fixture
+    assert any("a" <= ch <= "z" for ch in r.raw_text)
+
+
+def test_extraction_over_its_memory_limit_is_a_resource_error(fx):
+    from ag_docproc import DocumentFormat, SandboxLimits, run_extraction
+    from ag_docproc.errors import ResourceLimitError
+
+    with pytest.raises(ResourceLimitError):
+        run_extraction(str(fx("greek_english.pdf")), DocumentFormat.PDF,
+                       limits=SandboxLimits(memory_bytes=24 * 1024 * 1024))

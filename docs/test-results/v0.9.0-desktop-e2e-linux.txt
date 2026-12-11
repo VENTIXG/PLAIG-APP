@@ -1,0 +1,98 @@
+# Desktop app end to end, one-PC mode, on Linux (Ubuntu 24.04 container, Xvfb), 2026-12-11T18:47Z
+# Runtime: desktop/runtime built by scripts/bundle-runtime.mjs (python-build-standalone 3.12.13 with the backend
+# from uv.lock; system PostgreSQL 16 and Tesseract 5.3.4 linked with --link-pg/--link-tesseract); web built with
+# AG_API_ORIGIN=http://127.0.0.1:47331. Run as a non-root user (PostgreSQL refuses root).
+# This is NOT the Windows run: the Windows installer is built, installed and tested by the CI job 'windows'.
+$ (cd desktop && node scripts/stage.mjs)
+$ su agdesk -c 'cd desktop && AG_E2E_REPORT=/tmp/ag-e2e-report.json xvfb-run -a node_modules/.bin/playwright test --config e2e/playwright.config.mjs'
+Running 3 tests using 1 worker
+  ✓  1 e2e/desktop.spec.mjs:103:3 › AcademicGuard desktop, one-PC mode › first start: the setup screen offers the institution server or this PC only (492ms)
+  ✓  2 e2e/desktop.spec.mjs:119:3 › AcademicGuard desktop, one-PC mode › the local server starts, the first administrator is created with a chosen password, sign-in works (10.7s)
+  ✓  3 e2e/desktop.spec.mjs:193:3 › AcademicGuard desktop, one-PC mode › a second start opens the app directly and keeps the data (5.0s)
+  3 passed (16.7s)
+
+# exit 0
+# AG_E2E_REPORT:
+{
+  "setup": "local mode chosen",
+  "firstStartSeconds": 5,
+  "signIn": "ok (sign-in page in Greek)",
+  "cookies": [
+    {
+      "name": "ag_session",
+      "secure": true,
+      "httpOnly": true,
+      "sameSite": "lax"
+    },
+    {
+      "name": "ag_csrf",
+      "secure": true,
+      "httpOnly": false,
+      "sameSite": "lax"
+    }
+  ],
+  "health": {
+    "status": "ok",
+    "components": {
+      "database": "ok",
+      "broker": "ok",
+      "storage": "ok"
+    }
+  },
+  "capabilities": [
+    "ingestion: PDF_SUPPORTED",
+    "ingestion: DOCX_SUPPORTED",
+    "ingestion: TXT_SUPPORTED",
+    "ingestion: RTF_SUPPORTED",
+    "ingestion: PASTED_TEXT_SUPPORTED",
+    "language: GREEK_TOKENIZATION_AVAILABLE",
+    "language: ENGLISH_TOKENIZATION_AVAILABLE",
+    "language: LANGUAGE_IDENTIFICATION_AVAILABLE",
+    "ocr: OCR_AVAILABLE",
+    "ai_writing: AI_MODEL_UNAVAILABLE",
+    "similarity: SIMILARITY_ENGINE_AVAILABLE",
+    "similarity: TRANSLATED_MATCHING_UNAVAILABLE",
+    "similarity: SEMANTIC_MODEL_UNAVAILABLE",
+    "sources: INTERNET_SEARCH_NOT_CONFIGURED",
+    "sources: OPENALEX_ACADEMIC_PROVIDER_DISABLED",
+    "sources: CROSSREF_ACADEMIC_PROVIDER_DISABLED",
+    "sources: CORE_ACADEMIC_PROVIDER_NOT_IMPLEMENTED",
+    "sources: EUROPE_PMC_ACADEMIC_PROVIDER_NOT_IMPLEMENTED",
+    "sources: ARXIV_ACADEMIC_PROVIDER_NOT_IMPLEMENTED",
+    "sources: DOAJ_ACADEMIC_PROVIDER_NOT_IMPLEMENTED",
+    "sources: GREEK_REPOSITORIES_ACADEMIC_PROVIDER_NOT_IMPLEMENTED",
+    "sources: URL_INGESTION_DISABLED",
+    "integrity: INTEGRITY_INSPECTION_AVAILABLE",
+    "privacy: EXTERNAL_TRANSMISSION_DISABLED"
+  ],
+  "ocr": {
+    "jobStatus": "COMPLETED",
+    "greekFound": true,
+    "englishFound": true,
+    "warnings": [
+      "OCR_APPLIED"
+    ],
+    "wordCount": 28
+  },
+  "documentId": "c53a6516-4d92-4b4f-9db9-f983d83e859b",
+  "backup": [
+    "academicguard-manual-20261211-184543.dump"
+  ],
+  "cleanExit": true,
+  "secondStartSeconds": 4,
+  "dataKept": true,
+  "secretsEncrypted": false
+}
+$ (cd desktop && npm test)
+ok 1 - server addresses are normalised to an origin and refuse credentials and other schemes
+ok 2 - plain HTTP only on this PC or a private network
+ok 3 - an AcademicGuard server is recognised by the shape of its public health check
+ok 4 - generated secrets are long, random and URL-safe
+ok 5 - the backend environment: database job queue, no PC settings leaking in, password escaped
+ok 6 - old backups are pruned per kind, newest kept
+ok 7 - ports and stamps
+ok 8 - a missing runtime is reported in Greek, not as a crash
+ok 9 - CLI errors pass on the message and code only
+# tests 9
+# pass 9
+# fail 0

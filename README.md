@@ -39,7 +39,8 @@ Next.js 16, React 19, Tailwind CSS 4, TanStack Query; Docker Compose and Caddy. 
 * **Run it**: a Linux x86-64 server with Docker Engine ≥ 24 and Docker Compose v2 (4 CPUs, 8 GB RAM, 20 GB disk
   for a department). For HTTPS: a DNS name and ports 80/443.
 * **Use it**: a current web browser. No software is installed on teachers' devices; the app can optionally be
-  installed from the browser.
+  installed from the browser. On Windows there is also a desktop app that can run without a server
+  ([docs/WINDOWS_APP.md](docs/WINDOWS_APP.md)).
 * **Develop it**: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.9 with npm, PostgreSQL 16,
   Redis or Valkey ≥ 7, optionally Tesseract with the `ell` and `eng` data.
 
@@ -61,6 +62,24 @@ Open http://localhost:3000 and sign in. Details and the HTTPS profile: [docs/INS
 Use the institutional profile (Caddy with automatic certificates, restart policies, log rotation), scheduled
 backups and the security checklist: [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md). Released
 container images can be used instead of building on the server (`AG_BACKEND_IMAGE`, `AG_WEB_IMAGE`).
+
+## Windows app
+
+**Download:** [AcademicGuard-Setup.exe](https://github.com/VENTIXG/PLAIG-APP/releases/latest/download/AcademicGuard-Setup.exe)
+(permanent link to the latest published release; it answers "Not Found" until the owner publishes a release
+marked *Latest*, see below).
+
+The Windows app (Windows 10/11, 64-bit) works in two ways, chosen at first start:
+
+* **Institution server**: opens an existing AcademicGuard server in its own window.
+* **This PC only**: runs the whole system on the PC, without Docker or Redis. It bundles PostgreSQL, the
+  backend, the worker, OCR with Greek and English data, and the web interface, all on 127.0.0.1. The first
+  administrator's password is chosen at first start; there is no default password. The database is backed up
+  before every update.
+
+The installer is not code-signed yet, so Windows SmartScreen warns before running it. Every push builds the
+installer, installs it and tests it end to end on Windows (CI job *Windows*). Guide (in Greek):
+[docs/WINDOWS_APP.md](docs/WINDOWS_APP.md).
 
 ## Computers, tablets and phones
 
@@ -96,7 +115,7 @@ Rules for contributors (and AI agents): [CLAUDE.md](CLAUDE.md).
 Every push runs the CI workflow: lint, migrations, all tests, end-to-end tests, the Docker acceptance test,
 dependency audits and a secret scan. Pushing a tag `v<version>` runs the release workflow, which publishes
 only what passed: container images on the GitHub Container Registry, and a draft release with the source
-archive, SBOMs and `SHA256SUMS`. The badge at the top shows the latest CI result on the default branch. No
+archive, SBOMs, the tested Windows installer and `SHA256SUMS`. The badge at the top shows the latest CI result on the default branch. No
 release has been published yet. How to cut and verify a release:
 [docs/GITHUB_RELEASE_GUIDE.md](docs/GITHUB_RELEASE_GUIDE.md).
 
@@ -105,7 +124,8 @@ release has been published yet. How to cut and verify a release:
 * No validated AI-writing model; no internet, translated or semantic matching.
 * Automated browser tests run in Chromium (desktop, and phone and tablet viewports by emulation); Firefox,
   Safari and real devices were not tested.
-* Container images are linux/amd64 only; no native desktop or mobile packages.
+* Container images are linux/amd64 only. The only native package is the Windows app (unsigned); there are no
+  macOS, Linux desktop or mobile packages.
 * No e-mail delivery (password-reset links are passed on by an administrator) and no multi-factor sign-in.
 
 Full list: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
@@ -117,6 +137,7 @@ Full list: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 | [docs/FINAL_PROJECT_STATUS.md](docs/FINAL_PROJECT_STATUS.md) | Status of everything, with the exact commands to verify it |
 | [docs/INSTALLATION.md](docs/INSTALLATION.md) · [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md) | Installation profiles; production runbook, upgrades, rollback |
 | [docs/CROSS_PLATFORM_INSTALLATION.md](docs/CROSS_PLATFORM_INSTALLATION.md) | Installing the app on each kind of device; what was tested |
+| [docs/WINDOWS_APP.md](docs/WINDOWS_APP.md) | The Windows app (in Greek): download, server or one-PC mode, data, backups, updates |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · [docs/TEACHER_WORKFLOW.md](docs/TEACHER_WORKFLOW.md) | Reading results, human oversight, screen-by-screen workflow |
 | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | Roles, password resets, CLI, repositories, monitoring, capacity, rate limits |
 | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) · [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Backups and tested restore; symptoms and fixes |

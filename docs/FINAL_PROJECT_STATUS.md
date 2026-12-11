@@ -54,6 +54,7 @@ step for the owner (§7).
 | Installing the web app on devices | Chromium's own installability check passes | Not installed on Windows, macOS, Android, iPhone or iPad devices; Firefox and Safari not tested (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
 | Accessibility conformance | automated axe-core rules: no violations | No manual audit and no screen-reader testing |
 | Release files (source archive, SBOMs, `SHA256SUMS`) | built and checked with `sha256sum -c` | They are attached to a release only by the release workflow |
+| Windows app (`desktop/`, docs/WINDOWS_APP.md) | The whole one-PC flow, end to end, with the real Electron app: first start, first administrator with a chosen password, sign-in, Secure and HttpOnly cookies on `127.0.0.1`, health with the job queue in PostgreSQL, a scanned Greek and English page read by OCR in the worker, backup from the menu, clean exit, second start with the data kept. This ran on **Linux** (`v0.9.0-desktop-e2e-linux.txt`), with the bundled Python and the system's PostgreSQL and Tesseract. Desktop unit tests: 9 passed | Building, installing and running the app **on Windows**, and the Windows extraction sandbox (Job Objects), run only in the CI job *Windows* (§8). Not tested: opening a real remote server from the app; an update from one released version to the next |
 
 ## 3. Partial
 
@@ -136,16 +137,21 @@ python3 scripts/release.py assets HEAD /tmp/academicguard-dist && (cd /tmp/acade
 ## 7. What the owner has to do
 
 1. **Licence**: choose one or keep the code proprietary (docs/GITHUB_RELEASE_GUIDE.md §2).
-2. **GitHub settings**: allow Actions; protect the default branch and require the five CI checks; enable
+2. **GitHub settings**: allow Actions; protect the default branch and require the six CI checks; enable
    Dependabot alerts, secret scanning with push protection, and private vulnerability reporting
    (docs/GITHUB_RELEASE_GUIDE.md §2).
 3. **First release**, when ready: date the CHANGELOG section, push the tag `v0.9.0`, review the draft release
    that the workflow creates and publish it; then check the visibility of the two container packages
-   (docs/GITHUB_RELEASE_GUIDE.md §4).
+   (docs/GITHUB_RELEASE_GUIDE.md §4). The Windows download link (`releases/latest/download/AcademicGuard-Setup.exe`)
+   and the app's auto-updater work only for a published release marked **Latest**. The workflow marks every
+   0.x release as a pre-release, so when publishing, clear "Set as a pre-release" and choose "Set as the
+   latest release".
 4. **Deployment**: follow docs/PRODUCTION_DEPLOYMENT.md on the institution's server, including backups and the
    security checklist, and arrange the legal review of docs/PRIVACY.md §6.
-5. **Dependabot pull requests**: six are open (§8). Merge one only when all five CI checks are green on it
+5. **Dependabot pull requests**: six are open (§8). Merge one only when all CI checks are green on it
    (docs/GITHUB_RELEASE_GUIDE.md §1).
+6. **Code signing** of the Windows installer (optional): it needs a code-signing certificate bought from a
+   certificate authority. Until then Windows SmartScreen warns before the installer runs.
 
 ## 8. Continuous integration on GitHub
 

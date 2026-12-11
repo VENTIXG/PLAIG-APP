@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="el">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>AcademicGuard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <div><strong>AcademicGuard</strong><span id="version"></span></div>
+      </div>
+      <h1 id="title">Η εφαρμογή ξεκινά…</h1>
+      <p class="lead" id="lead">Στην πρώτη εκκίνηση η προετοιμασία της βάσης δεδομένων διαρκεί έως ένα λεπτό.</p>
+      <section class="panel" aria-labelledby="title">
+        <ol class="steps" id="steps">
+          <li data-step="database">Βάση δεδομένων</li>
+          <li data-step="migrate">Ενημέρωση της βάσης δεδομένων</li>
+          <li data-step="services">Υπηρεσίες ελέγχου και επεξεργασίας εγγράφων</li>
+          <li data-step="ready">Άνοιγμα</li>
+        </ol>
+        <div class="error-box" id="failed" role="alert" hidden>
+          <h2>Η εφαρμογή δεν ξεκίνησε</h2>
+          <p id="failed-message"></p>
+          <p>Τα αρχεία καταγραφής βοηθούν τον τεχνικό υπεύθυνο να βρει την αιτία. Δεν περιέχουν κείμενο εγγράφων.</p>
+          <div class="row">
+            <button id="logs" type="button">Άνοιγμα αρχείων καταγραφής</button>
+            <button id="mode" type="button">Αλλαγή τρόπου χρήσης</button>
+            <button id="quit" type="button">Κλείσιμο</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="start.js"></script>
+  </body>
+</html>

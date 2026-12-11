@@ -31,11 +31,12 @@ def test_upgrade_creates_schema_and_seeds_roles(migrated_db):
 
 
 def test_models_match_migrations(migrated_db):
-    from ag_core.db import Base
+    from ag_core.db import Base, include_schema_name
 
     engine = create_engine(migrated_db)
     with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), Base.metadata)
+        diff = compare_metadata(MigrationContext.configure(
+            conn, opts={"compare_type": True, "include_name": include_schema_name}), Base.metadata)
     engine.dispose()
     assert diff == []
 

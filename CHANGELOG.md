@@ -28,6 +28,20 @@ docs/BUGS_AND_FIXES.md. Status of every subsystem: docs/FINAL_PROJECT_STATUS.md.
 - The upload screens check the file size against the server's limit before uploading
   (`GET /system/limits`), and Settings shows the server version (`GET /system/about`).
 - Language switch (English / Ελληνικά) on the sign-in and password-reset pages.
+- **Windows app** (`desktop/`, docs/WINDOWS_APP.md): an Electron app with an NSIS installer
+  (`AcademicGuard-Setup.exe`, unsigned) that either opens an institution's server or runs the whole system
+  on one PC without Docker or Redis. One-PC mode bundles relocatable Python with the backend, PostgreSQL,
+  Tesseract with Greek and English data, and the web server, all on 127.0.0.1. The first administrator's
+  password is chosen at first start; the server secret and database password are generated per installation
+  and encrypted with the Windows user's key. The database is backed up before every update. Updates come from
+  GitHub Releases. The CI job *Windows* builds the installer, installs it silently and runs the app end to
+  end, and the release workflow attaches that installer and `latest.yml` to the draft release.
+- **Job queue in PostgreSQL** (`AG_BROKER_URL=sqla+postgresql+psycopg://…`, kombu's SQLAlchemy transport) as an
+  alternative to Redis; used by the Windows app's one-PC mode. Unset, the queue stays on `AG_REDIS_URL`.
+  Health and readiness checks and the queue depth in `/system/operations` work with either broker.
+- **Extraction sandbox on Windows**: the extraction process runs in a Job Object with a per-process memory
+  limit and a CPU-time limit; closing the job ends the process and everything it started.
+- `python -m ag_core` runs the administration CLI without the `academicguard` launcher.
 - `academicguard --version`; one version number for the API, the worker, the CLI and the web app.
 - Continuous integration (`.github/workflows/ci.yml`): lint, version check, migrations (upgrade, drift check,
   downgrade, upgrade), all Python tests on PostgreSQL and Valkey, dependency vulnerability audits (pip-audit,

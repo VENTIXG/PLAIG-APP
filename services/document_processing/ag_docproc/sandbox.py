@@ -2,8 +2,9 @@
 
 Isolation provided:
 * separate process (a parser crash or memory blow-up cannot take down the worker)
-* RLIMIT_AS (address space), RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_CORE=0
-* wall-clock timeout; the whole process group (including Tesseract) is killed on expiry
+* Linux: RLIMIT_AS (address space), RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_CORE=0
+* Windows: a Job Object with a per-process memory limit and a CPU-time limit (ag_docproc/winjob.py)
+* wall-clock timeout; the whole process group / job (including Tesseract) is killed on expiry
 * minimal environment (no credentials or service URLs are inherited)
 * results are exchanged through a file in a private scratch directory
 
@@ -82,38 +83,10 @@ def run_extraction(
             from .sandbox_runner import execute
 
             execute(request)
+        elif sys.platform == "win32":
+            _run_windows(request, limits, work)
         else:
-            env = {
-                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                "HOME": work,
-                "TMPDIR": work,
-                "LC_ALL": "C.UTF-8",
-                "PYTHONHASHSEED": "0",
-                "OMP_THREAD_LIMIT": "1",
-            }
-            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-                [sys.executable, "-I", "-m", "ag_docproc.sandbox_runner"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                env=env,
-                cwd=work,
-                preexec_fn=_limits_preexec(limits),  # noqa: PLW1509 - required for rlimits
-                start_new_session=True,  # child leads its own process group
-            )
-            try:
-                proc.communicate(json.dumps(request).encode(), timeout=limits.wall_seconds)
-            except subprocess.TimeoutExpired as exc:
-                _kill_group(proc.pid)
-                proc.wait()
-                raise ExtractionTimeoutError(f"extraction exceeded {limits.wall_seconds}s") from exc
-            finally:
-                _kill_group(proc.pid)  # reap any stray grandchildren (e.g. Tesseract)
-            if proc.returncode < 0:
-                sig = -proc.returncode
-                if sig in (signal.SIGXCPU, signal.SIGKILL):
-                    raise ResourceLimitError("extraction exceeded its CPU or memory limit", detail={"signal": sig})
-                raise SandboxError("extraction process terminated by a signal", detail={"signal": sig})
+            _run_posix(request, limits, work)
         out_path = request["output"]
         if not os.path.exists(out_path):
             raise SandboxError("extraction process produced no result")
@@ -124,6 +97,91 @@ def run_extraction(
         return ExtractionResult.from_dict(payload["result"])
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _run_posix(request: dict, limits: SandboxLimits, work: str) -> None:
+    """Linux and other POSIX systems: rlimits set in the child, its own process group killed afterwards."""
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": work,
+        "TMPDIR": work,
+        "LC_ALL": "C.UTF-8",
+        "PYTHONHASHSEED": "0",
+        "OMP_THREAD_LIMIT": "1",
+    }
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-I", "-m", "ag_docproc.sandbox_runner"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        env=env,
+        cwd=work,
+        preexec_fn=_limits_preexec(limits),  # noqa: PLW1509 - required for rlimits
+        start_new_session=True,  # child leads its own process group
+    )
+    try:
+        proc.communicate(json.dumps(request).encode(), timeout=limits.wall_seconds)
+    except subprocess.TimeoutExpired as exc:
+        _kill_group(proc.pid)
+        proc.wait()
+        raise ExtractionTimeoutError(f"extraction exceeded {limits.wall_seconds}s") from exc
+    finally:
+        _kill_group(proc.pid)  # reap any stray grandchildren (e.g. Tesseract)
+    if proc.returncode < 0:
+        sig = -proc.returncode
+        if sig in (signal.SIGXCPU, signal.SIGKILL):
+            raise ResourceLimitError("extraction exceeded its CPU or memory limit", detail={"signal": sig})
+        raise SandboxError("extraction process terminated by a signal", detail={"signal": sig})
+
+
+def _run_windows(request: dict, limits: SandboxLimits, work: str) -> None:
+    """Windows: the child is placed in a Job Object (ag_docproc.winjob) with a per-process memory limit and a
+    CPU-time limit, before it receives the request; closing the job kills it and everything it started.
+    Windows has no equivalent of RLIMIT_FSIZE: the output file is bounded by max_text_chars instead."""
+    from .winjob import Job
+
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "SYSTEMROOT": os.environ.get("SYSTEMROOT", r"C:\Windows"),
+        "TEMP": work,
+        "TMP": work,
+        "USERPROFILE": work,
+        "PYTHONHASHSEED": "0",
+        "PYTHONUTF8": "1",
+        "OMP_THREAD_LIMIT": "1",
+    }
+    if os.environ.get("TESSDATA_PREFIX"):
+        env["TESSDATA_PREFIX"] = os.environ["TESSDATA_PREFIX"]
+    create_no_window = 0x08000000
+    with Job(memory_bytes=limits.memory_bytes, cpu_seconds=limits.cpu_seconds) as job:
+        proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+            [sys.executable, "-I", "-m", "ag_docproc.sandbox_runner"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            env=env,
+            cwd=work,
+            creationflags=create_no_window,
+        )
+        try:
+            # The child only reads the request (and so the document path) from stdin: it is inside the job
+            # before it can open the document.
+            job.assign(proc.pid)
+        except OSError as exc:
+            proc.kill()
+            proc.wait()
+            raise SandboxError("extraction process could not be placed under resource limits") from exc
+        try:
+            proc.communicate(json.dumps(request).encode(), timeout=limits.wall_seconds)
+        except subprocess.TimeoutExpired as exc:
+            job.kill()
+            proc.wait()
+            raise ExtractionTimeoutError(f"extraction exceeded {limits.wall_seconds}s") from exc
+        if proc.returncode != 0 and not os.path.exists(request["output"]):
+            if job.hit_limit():
+                raise ResourceLimitError("extraction exceeded its CPU or memory limit",
+                                         detail={"exit_code": proc.returncode})
+            raise SandboxError("extraction process ended abnormally", detail={"exit_code": proc.returncode})
 
 
 def _kill_group(pgid: int) -> None:

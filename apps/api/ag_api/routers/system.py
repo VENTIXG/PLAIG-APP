@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import redis
 from ag_core import __version__
 from ag_core.authz import Principal, require_platform_admin
 from ag_core.config import get_settings
@@ -26,12 +25,7 @@ def health(response: Response, db: Session = Depends(get_db)):
         components["database"] = "ok"
     except Exception:  # noqa: BLE001
         components["database"] = "unavailable"
-    try:
-        client = redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=2, socket_timeout=2)
-        client.ping()
-        components["broker"] = "ok"
-    except Exception:  # noqa: BLE001
-        components["broker"] = "unavailable"
+    components["broker"] = "ok" if operations.broker_ok() else "unavailable"
     try:
         storage = get_storage()
         components["storage"] = "ok" if storage.staging_dir() else "unavailable"

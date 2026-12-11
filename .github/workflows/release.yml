@@ -3,8 +3,10 @@
 #   2. the tag must equal the version in the repository, and its CHANGELOG section must be dated;
 #   3. the images are built once, the Compose acceptance test runs on exactly those images, and only then are
 #      they pushed to the GitHub Container Registry of the repository owner (an existing version is refused);
-#   4. a DRAFT GitHub release is created with the CHANGELOG notes, the source archive, CycloneDX SBOMs and
-#      SHA256SUMS. The owner reviews and publishes it. An existing release is never modified.
+#   4. a DRAFT GitHub release is created with the CHANGELOG notes, the source archive, CycloneDX SBOMs, the
+#      Windows installer (AcademicGuard-Setup.exe, unsigned, with latest.yml for the auto-updater; installed and
+#      tested end to end by the CI job `windows`) and SHA256SUMS. The owner reviews and publishes it. An existing
+#      release is never modified.
 # How to cut a release: docs/GITHUB_RELEASE_GUIDE.md.
 name: Release
 
@@ -132,12 +134,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Release files (source archive, SBOMs, SHA256SUMS)
+      - name: Windows desktop installer (built, installed and tested end to end by the CI job `windows` of this run)
+        uses: actions/download-artifact@v4
+        with:
+          name: academicguard-windows
+          path: ${{ runner.temp }}/windows
+      - name: Release files (source archive, SBOMs, Windows installer, SHA256SUMS)
         run: |
           python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
           (cd apps/web && npm ci --no-fund --ignore-scripts)
           python3 scripts/release.py assets HEAD "$RUNNER_TEMP/dist"
-          (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS)
+          # the installer keeps its fixed name: the download link releases/latest/download/AcademicGuard-Setup.exe
+          # and the auto-updater of installed copies (latest.yml) rely on it
+          cp "$RUNNER_TEMP/windows/desktop/release/AcademicGuard-Setup.exe" "$RUNNER_TEMP/windows/desktop/release/latest.yml" \
+            "$RUNNER_TEMP/dist/"
+          grep -q "version: $VERSION" "$RUNNER_TEMP/dist/latest.yml"
+          (cd "$RUNNER_TEMP/dist" && sha256sum AcademicGuard-Setup.exe latest.yml >> SHA256SUMS && sha256sum -c SHA256SUMS)
       - name: Release notes
         run: |
           python3 scripts/release.py notes "$VERSION" --backend-image "$BACKEND_IMAGE" --web-image "$WEB_IMAGE" \

@@ -64,6 +64,16 @@ Test counts grew from 393 Python, 43 web unit and 33 E2E tests (Phase 5) to 412,
 * The performance benchmark and the live provider checks were not repeated. The engines did not change; see the
   Phase 5 record below.
 
+### Windows app (2026-12-11, development sandbox, Linux)
+
+| Test | Command | Result | Raw output |
+|---|---|---|---|
+| Python suite after the Windows work (job queue in PostgreSQL, Windows sandbox, storage keys, OCR environment) | `.venv/bin/ruff check . && .venv/bin/pytest -q -p no:cacheprovider` | 423 passed, 5 skipped (the Windows-only tests of `test_winjob.py`) | `v0.9.0-windows-work-pytest.txt` |
+| Desktop app unit tests | `cd desktop && npm test` | 9 passed | `v0.9.0-desktop-e2e-linux.txt` |
+| Desktop app end to end, one-PC mode (real Electron, bundled Python, PostgreSQL, worker, OCR, web) | `playwright test --config e2e/playwright.config.mjs` under Xvfb, as a non-root user | 3 passed: setup screen; first start in 5 s, first administrator, Greek sign-in, Secure/HttpOnly cookies, health ok with the PostgreSQL queue, scanned Greek and English page read by OCR (`OCR_APPLIED`), backup, clean exit; second start in 4 s with the data kept. On Linux, not Windows | `v0.9.0-desktop-e2e-linux.txt` |
+| Desktop app npm audit | `npm audit --omit=dev`; `npm audit` | shipped dependencies: 0 vulnerabilities; build tools (electron-builder chain): 11 moderate, 1 high, no fix except a downgrade | `v0.9.0-desktop-npm-audit.txt` |
+| Windows build, install and end-to-end run | CI job *Windows* | see docs/FINAL_PROJECT_STATUS.md §8 | `v0.9.0-ci-github.txt` |
+
 ## Phase 5 final record (2026-12-10)
 
 Every entry was executed on 2026-12-10 in the development sandbox (4 CPUs, 15.7 GB RAM, PostgreSQL 16,

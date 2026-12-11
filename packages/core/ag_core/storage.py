@@ -104,7 +104,8 @@ class LocalFileStorage(StorageBackend):
         os.makedirs(os.path.join(self.root, "tmp"), mode=0o700, exist_ok=True)
 
     def _path(self, key: str) -> str:
-        if not key or key.startswith("/") or ".." in key.split("/"):
+        # "\\" and ":" are path syntax on Windows (separators, drives, alternate data streams); keys never use them
+        if not key or key.startswith("/") or ".." in key.split("/") or "\\" in key or ":" in key:
             raise ValueError("invalid storage key")
         path = os.path.abspath(os.path.join(self.root, key))
         if not path.startswith(self.root + os.sep):

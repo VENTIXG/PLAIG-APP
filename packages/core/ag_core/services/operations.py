@@ -23,7 +23,31 @@ QUEUE = "academicguard"
 
 
 def _broker() -> redis.Redis:
-    return redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=2, socket_timeout=2)
+    return redis.Redis.from_url(get_settings().broker_url_effective, socket_connect_timeout=2, socket_timeout=2)
+
+
+def broker_ok() -> bool:
+    """Whether the job queue answers: a Redis PING, or a connection through kombu for the database transport."""
+    try:
+        if get_settings().broker_is_redis:
+            _broker().ping()
+        else:
+            from ..queue import celery_app
+
+            with celery_app.connection_for_write() as conn:
+                conn.ensure_connection(max_retries=1, timeout=2)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def queue_depth() -> int:
+    if get_settings().broker_is_redis:
+        return int(_broker().llen(QUEUE))
+    from ..queue import celery_app
+
+    with celery_app.connection_for_read() as conn:
+        return int(conn.default_channel.queue_declare(QUEUE, passive=True).message_count)
 
 
 def readiness(db: Session) -> dict:
@@ -35,11 +59,7 @@ def readiness(db: Session) -> dict:
     except Exception:  # noqa: BLE001
         comp["database"] = "unavailable"
         comp["schema"] = "unknown"
-    try:
-        _broker().ping()
-        comp["broker"] = "ok"
-    except Exception:  # noqa: BLE001
-        comp["broker"] = "unavailable"
+    comp["broker"] = "ok" if broker_ok() else "unavailable"
     try:
         comp["storage"] = "ok" if get_storage().staging_dir() else "unavailable"
     except Exception:  # noqa: BLE001
@@ -58,7 +78,7 @@ def operational_status(db: Session, *, ping_workers: bool = True) -> dict:
     s = get_settings()
     out: dict = {"readiness": readiness(db)}
     try:
-        out["queue"] = {"name": QUEUE, "depth": int(_broker().llen(QUEUE))}
+        out["queue"] = {"name": QUEUE, "depth": queue_depth()}
     except Exception:  # noqa: BLE001
         out["queue"] = {"name": QUEUE, "depth": None, "status": "broker_unavailable"}
     workers: dict = {"responding": None}

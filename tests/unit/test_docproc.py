@@ -1,4 +1,5 @@
 import shutil
+import sys
 import zipfile
 
 import pytest
@@ -292,6 +293,7 @@ def test_rtf_malformed(tmp_path):
 # ----------------------------------------------------------------------------- sandbox
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="RLIMIT_AS; the Windows job limits are tested in test_winjob.py")
 def test_sandbox_memory_limit(fx):
     with pytest.raises(ResourceLimitError):
         run_extraction(str(fx("greek_english.pdf")), DocumentFormat.PDF,

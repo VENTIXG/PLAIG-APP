@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="el">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>AcademicGuard: σύνδεση</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <div><strong>AcademicGuard</strong><span id="version"></span></div>
+      </div>
+      <h1>Πώς θα χρησιμοποιήσετε την εφαρμογή;</h1>
+      <p class="lead">Μπορείτε να το αλλάξετε αργότερα από το μενού «Σύνδεση».</p>
+
+      <div class="cards">
+        <section class="panel" id="remote-card" aria-labelledby="remote-title">
+          <span class="tag">Πολλοί υπολογιστές</span>
+          <h2 id="remote-title">Server του ιδρύματος</h2>
+          <p>Το ίδρυμα έχει ήδη εγκαταστήσει το AcademicGuard σε server. Όλοι οι εκπαιδευτικοί βλέπουν τις ίδιες εργασίες και πηγές.</p>
+          <label for="url">Διεύθυνση του server
+            <span class="hint">Τη δίνει ο διαχειριστής, π.χ. academicguard.example.edu</span>
+          </label>
+          <input id="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://" />
+          <div class="row">
+            <button id="connect" class="primary" type="button">Σύνδεση</button>
+            <button id="test" type="button">Έλεγχος</button>
+          </div>
+          <p class="msg" id="remote-msg" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="panel" id="local-card" aria-labelledby="local-title">
+          <span class="tag">Ένας υπολογιστής</span>
+          <h2 id="local-title">Μόνο αυτός ο υπολογιστής</h2>
+          <p>Ολόκληρο το AcademicGuard λειτουργεί σε αυτόν τον υπολογιστή, χωρίς server και χωρίς σύνδεση στο διαδίκτυο για τον έλεγχο.</p>
+          <ul class="facts">
+            <li>Τα έγγραφα μένουν στον υπολογιστή και δεν στέλνονται πουθενά.</li>
+            <li>Στην πρώτη εκκίνηση ορίζετε εσείς τον κωδικό του διαχειριστή.</li>
+            <li>Η σύγκριση γίνεται με τις εργασίες και τις πηγές που υπάρχουν σε αυτόν τον υπολογιστή.</li>
+          </ul>
+          <p class="note" id="local-data-note" hidden>Υπάρχουν ήδη δεδομένα σε αυτόν τον υπολογιστή· θα χρησιμοποιηθούν ξανά.</p>
+          <div class="row">
+            <button id="local" type="button">Χρήση μόνο σε αυτόν τον υπολογιστή</button>
+          </div>
+        </section>
+      </div>
+      <p class="footer">Η εφαρμογή ενημερώνεται αυτόματα. Δεν στέλνει στατιστικά χρήσης.</p>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

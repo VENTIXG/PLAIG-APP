@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="el">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>AcademicGuard: χωρίς σύνδεση</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <div><strong>AcademicGuard</strong><span id="url"></span></div>
+      </div>
+      <h1>Ο server του ιδρύματος δεν απαντά</h1>
+      <p class="lead">Ελέγξτε τη σύνδεση στο διαδίκτυο ή στο δίκτυο του ιδρύματος. Ο έλεγχος εγγράφων γίνεται στον server, οπότε δεν είναι διαθέσιμος χωρίς σύνδεση.</p>
+      <section class="panel">
+        <p id="countdown" role="status" aria-live="polite"></p>
+        <p class="note" id="error"></p>
+        <div class="row">
+          <button id="retry" class="primary" type="button">Δοκιμή τώρα</button>
+        </div>
+        <p class="note">Για άλλον server ή για χρήση μόνο σε αυτόν τον υπολογιστή: μενού «Σύνδεση» → «Αλλαγή server ή τοπικής χρήσης…».</p>
+      </section>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

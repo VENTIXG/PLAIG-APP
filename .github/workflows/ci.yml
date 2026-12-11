@@ -1,7 +1,8 @@
 # Continuous integration for every push and pull request. It is also the gate of every release: release.yml
 # calls this workflow and publishes nothing unless every job here passes. Nothing is mocked: the Python tests
 # and the end-to-end suite run against real PostgreSQL and Valkey (Redis-compatible) service containers, and
-# the Docker job builds the production images and runs the acceptance test through the web origin.
+# the Docker job builds the production images and runs the acceptance test through the web origin. The Windows
+# job builds the desktop installer, installs it and runs the desktop app end to end in one-PC mode.
 # The database password below protects throw-away service containers that exist only inside each job.
 # scripts/ci/step.sh repeats the end of a failing step's output as an annotation on the commit.
 name: CI
@@ -251,6 +252,122 @@ jobs:
         with:
           name: docker-acceptance
           path: ${{ runner.temp }}/docker-acceptance
+          retention-days: 7
+
+  windows:
+    name: Windows · sandbox tests, desktop installer, end-to-end on the installed app
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Tesseract language data, the same files as Ubuntu's tesseract-ocr-ell/-eng packages (tessdata_fast 4.1.0)
+      TESSDATA_URL: https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0
+    steps:
+      - name: Keep line endings as committed (tests and the bundle read text files byte for byte)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            desktop/package-lock.json
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check "uv==${UV_VERSION}"
+      - name: Install the locked Python dependencies
+        run: scripts/ci/step.sh "uv sync" uv sync --frozen --all-groups
+      - name: Python unit tests on Windows (extraction sandbox with Job Objects included)
+        run: scripts/ci/step.sh "pytest (Windows)" .venv/Scripts/python -m pytest -q -p no:cacheprovider tests/unit
+      - name: Tesseract OCR (UB Mannheim build via Chocolatey) and pinned Greek and English language data
+        run: |
+          scripts/ci/retry.sh 3 30 choco install tesseract -y --no-progress
+          mkdir -p "$RUNNER_TEMP/tessdata"
+          for lang in ell eng osd; do
+            scripts/ci/retry.sh 3 15 curl -sSfL -o "$RUNNER_TEMP/tessdata/$lang.traineddata" "$TESSDATA_URL/$lang.traineddata"
+          done
+          (cd "$RUNNER_TEMP/tessdata" && sha256sum -c - <<'SUMS'
+          4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726  ell.traineddata
+          7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  eng.traineddata
+          9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff  osd.traineddata
+          SUMS
+          )
+      - name: Web app for the desktop (its /api proxy points at the bundled API on 127.0.0.1:47331)
+        working-directory: apps/web
+        env:
+          AG_API_ORIGIN: http://127.0.0.1:47331
+          AG_BUILD_ID: ${{ github.sha }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Desktop app dependencies and unit tests
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Runtime bundle (relocatable Python with the backend, PostgreSQL, Tesseract, web server)
+        run: |
+          uv python install "$PYTHON_VERSION"
+          python_home=$(dirname "$(uv python find "$PYTHON_VERSION" --managed-python)")
+          pg_home="${PGROOT:-$(ls -d "/c/Program Files/PostgreSQL/"* | sort -V | tail -1)}"
+          echo "Python: $python_home  PostgreSQL: $pg_home"
+          node desktop/scripts/bundle-runtime.mjs --python "$python_home" --pg "$pg_home" \
+            --tesseract "C:/Program Files/Tesseract-OCR/tesseract.exe" --tessdata "$RUNNER_TEMP/tessdata"
+          du -sh desktop/runtime/*
+      - name: Windows installer (NSIS, unsigned)
+        working-directory: desktop
+        run: |
+          npm run stage
+          node scripts/build-win.cjs
+          ls -la release
+      - name: Install silently for the current user
+        shell: pwsh
+        run: |
+          $p = Start-Process -Wait -PassThru -FilePath "desktop\release\AcademicGuard-Setup.exe" -ArgumentList "/S"
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\AcademicGuard\AcademicGuard.exe"
+          if (-not (Test-Path $exe)) { throw "not installed: $exe" }
+          "AG_DESKTOP_EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: End-to-end on the installed app (one-PC mode, real PostgreSQL, worker, OCR)
+        working-directory: desktop
+        env:
+          AG_E2E_PYTHON: ${{ github.workspace }}\.venv\Scripts\python.exe
+          AG_E2E_REPORT: ${{ runner.temp }}\desktop-e2e.json
+          AG_E2E_PROFILE: ${{ runner.temp }}\desktop-profile
+          AG_E2E_OUTPUT: ${{ runner.temp }}\desktop-e2e-output
+        run: |
+          ../scripts/ci/step.sh "Desktop E2E" npx playwright test --config e2e/playwright.config.mjs
+          python -c "import json,sys; print('::notice title=Windows desktop app (installed, one-PC mode)::' + json.dumps(json.load(open(sys.argv[1], encoding='utf-8')), ensure_ascii=False))" "$AG_E2E_REPORT"
+      - name: Uninstall silently (the data folder is kept by design)
+        shell: pwsh
+        run: |
+          $u = Join-Path $env:LOCALAPPDATA "Programs\AcademicGuard\Uninstall AcademicGuard.exe"
+          $p = Start-Process -Wait -PassThru -FilePath $u -ArgumentList "/S"
+          Start-Sleep -Seconds 5
+          if (Test-Path $env:AG_DESKTOP_EXE) { throw "still installed after uninstall" }
+      - name: Keep the installer (test build of this commit, unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: academicguard-windows
+          path: |
+            desktop/release/AcademicGuard-Setup.exe
+            desktop/release/latest.yml
+            desktop/runtime/runtime.json
+          retention-days: 14
+      - name: Keep the logs of a failed run (synthetic test data only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-desktop-logs
+          path: |
+            ${{ runner.temp }}/desktop-profile/logs
+            ${{ runner.temp }}/desktop-e2e-output
+            ${{ runner.temp }}/desktop-e2e.json
           retention-days: 7
 
   secrets-scan:

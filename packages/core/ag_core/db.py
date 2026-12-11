@@ -25,6 +25,16 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+# Tables that are not part of the application schema: the job queue of the Windows app's one-PC mode
+# (kombu's SQLAlchemy transport creates them itself). Alembic's drift check ignores them.
+FOREIGN_TABLES = frozenset({"kombu_queue", "kombu_message"})
+
+
+def include_schema_name(name: str | None, type_: str, _parent: object) -> bool:
+    """Alembic ``include_name`` hook: leave the job-queue tables out of migrations and drift checks."""
+    return not (type_ == "table" and name in FOREIGN_TABLES)
+
+
 def utcnow() -> datetime:
     return datetime.now(UTC)
 

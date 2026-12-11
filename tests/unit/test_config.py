@@ -56,3 +56,19 @@ def test_api_docs_are_off_in_production_unless_enabled():
     assert _prod(api_docs_enabled=True).api_docs_effective is True
     assert Settings(environment="development").api_docs_effective is True
     assert Settings(environment="test", api_docs_enabled=False).api_docs_effective is False
+
+
+def test_job_queue_defaults_to_redis_and_accepts_the_database():
+    """The one-PC desktop app runs without Redis: the job queue can live in PostgreSQL (kombu's SQLAlchemy
+    transport). Anything else is refused at startup, and the message names the setting, never its value."""
+    from ag_core.config import Settings
+
+    s = Settings(environment="development", redis_url="redis://cache:6379/0")
+    assert s.broker_url_effective == "redis://cache:6379/0" and s.broker_is_redis
+    db = "sqla+postgresql+psycopg://ag:secret@127.0.0.1:5433/ag"
+    s = _prod(broker_url=db)
+    assert s.broker_url_effective == db and not s.broker_is_redis
+    s.validate_startup()
+    problems = _prod(broker_url="amqp://guest:secret@rabbit//").startup_problems()
+    assert any("AG_BROKER_URL" in p for p in problems)
+    assert not any("secret" in p for p in problems)

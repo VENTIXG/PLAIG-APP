@@ -1,0 +1,75 @@
+{
+  "name": "academicguard-desktop",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Windows desktop app of AcademicGuard AI (Electron + NSIS installer)",
+  "scripts": {
+    "stage": "node scripts/stage.mjs",
+    "start": "npm run stage && electron app",
+    "dist:win": "npm run stage && node scripts/build-win.cjs",
+    "dist:dir": "npm run stage && electron-builder --dir",
+    "test": "node --test src/util.test.cjs",
+    "e2e": "playwright test --config e2e/playwright.config.mjs"
+  },
+  "build": {
+    "appId": "gr.academicguard.desktop",
+    "productName": "AcademicGuard",
+    "copyright": "AcademicGuard AI",
+    "directories": {
+      "app": "app",
+      "output": "release",
+      "buildResources": "build"
+    },
+    "npmRebuild": false,
+    "asar": true,
+    "extraResources": [
+      {
+        "from": "runtime",
+        "to": "runtime",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "AcademicGuard-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "AcademicGuard",
+      "installerLanguages": ["el_GR", "en_US"],
+      "language": "1032",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "warningsAsErrors": false
+    },
+    "linux": {
+      "target": ["dir"],
+      "icon": "build/icon.png",
+      "category": "Education"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/VENTIXG/PLAIG-APP/releases/latest/download"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "electron": "44.11.3",
+    "electron-builder": "26.18.1"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.9"
+  }
+}

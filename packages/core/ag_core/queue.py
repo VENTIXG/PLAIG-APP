@@ -12,7 +12,7 @@ from .config import get_settings
 
 _settings = get_settings()
 
-celery_app = Celery("academicguard", broker=_settings.redis_url)
+celery_app = Celery("academicguard", broker=_settings.broker_url_effective)
 celery_app.conf.update(
     task_ignore_result=True,
     task_acks_late=True,
@@ -24,7 +24,12 @@ celery_app.conf.update(
     # hard limit above the sandbox wall-clock limit; the job lease expires after job_stale_after_seconds
     task_time_limit=_settings.extraction_wall_seconds + 180,
     task_soft_time_limit=_settings.extraction_wall_seconds + 120,
-    broker_transport_options={"visibility_timeout": max(3600, _settings.job_stale_after_seconds * 2)},
+    # Redis: unacknowledged messages come back after the visibility timeout. The SQLAlchemy transport passes its
+    # transport options to create_engine, so it gets engine options instead (the job rows stay the source of
+    # truth either way: recover-stale-jobs re-dispatches what a dead worker left behind).
+    broker_transport_options=(
+        {"visibility_timeout": max(3600, _settings.job_stale_after_seconds * 2)} if _settings.broker_is_redis
+        else {"pool_pre_ping": True}),
     broker_connection_retry_on_startup=True,
     worker_hijack_root_logger=False,
     beat_schedule={

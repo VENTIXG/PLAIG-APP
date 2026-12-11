@@ -80,6 +80,7 @@ pilot releases: interfaces may change between minor versions, and the release wo
 | `pyproject.toml` (`version`) and `uv.lock` | edit `pyproject.toml`, then `uv lock` |
 | `apps/web/package.json` and `package-lock.json` | `cd apps/web && npm version 0.9.1 --no-git-tag-version` |
 | `apps/web/lib/api-schema.ts` (header) | `cd apps/web && npm run gen:api` |
+| `desktop/package.json` and `package-lock.json` (Windows app) | `cd desktop && npm version 0.9.1 --no-git-tag-version` |
 | `CHANGELOG.md` | add a section `## [0.9.1] - unreleased` at the top |
 
 The API (`/system/about`), the worker, the CLI (`academicguard --version`) and the web app read the version
@@ -111,8 +112,13 @@ git push origin v0.9.0
 
 4. Open the **Actions** tab and follow the *Release* run. It runs CI, then *Tag, version and changelog agree*,
    *Images · build, acceptance test, publish* and *Draft GitHub release*.
-5. Open **Releases**, review the draft (notes, the four files, the image references with their digests) and
-   choose **Publish release**.
+5. Open **Releases**, review the draft (notes, the six files, the image references with their digests) and
+   choose **Publish release**. The six files are the source archive, two SBOMs, `AcademicGuard-Setup.exe`,
+   `latest.yml` and `SHA256SUMS`. For the Windows download link
+   (`releases/latest/download/AcademicGuard-Setup.exe`) and the auto-updater of installed Windows apps, the
+   release must be the **Latest** one: clear *Set as a pre-release* (set automatically for 0.x versions) and
+   choose *Set as the latest release*. A pre-release can be published for pilot testers first. The link and
+   the updater then keep pointing at the previous *Latest* release.
 
 The workflow never replaces anything that exists: it stops if images with that version are already in the
 registry, and `gh release create` fails if a release for the tag exists.

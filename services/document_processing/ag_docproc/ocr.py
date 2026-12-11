@@ -56,7 +56,7 @@ class TesseractOcr:
         self._status: OcrStatus | None = None
 
     def _resolve(self) -> str | None:
-        if os.path.sep in self.command:
+        if os.path.sep in self.command or (os.path.altsep and os.path.altsep in self.command):
             return self.command if os.access(self.command, os.X_OK) else None
         return shutil.which(self.command)
 
@@ -104,7 +104,12 @@ class TesseractOcr:
 
 
 def _ocr_env() -> dict[str, str]:
-    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "OMP_THREAD_LIMIT": "1", "LC_ALL": "C.UTF-8"}
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "OMP_THREAD_LIMIT": "1", "LC_ALL": "C.UTF-8"}
+    # Windows programs need SYSTEMROOT to start; a bundled Tesseract finds its language data via TESSDATA_PREFIX.
+    for name in ("SYSTEMROOT", "TESSDATA_PREFIX"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
+    return env
 
 
 def _parse_tsv(tsv: str) -> OcrPageResult:

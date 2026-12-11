@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # No credentials in the default: set AG_DATABASE_URL, or rely on PGPASSWORD / ~/.pgpass.
     database_url: str = "postgresql+psycopg://academicguard@localhost:5432/academicguard"
     redis_url: str = "redis://localhost:6379/0"
+    # Job queue (Celery broker). Unset = redis_url. The Windows app's one-PC mode uses the database itself:
+    # "sqla+postgresql+psycopg://..." (kombu's SQLAlchemy transport), so no Redis is needed there.
+    broker_url: str | None = None
     storage_root: str = "./var/storage"
     secret_key: SecretStr = Field(
         default=SecretStr(""),
@@ -120,6 +123,14 @@ class Settings(BaseSettings):
         return v.rstrip("/") or "/"
 
     @property
+    def broker_url_effective(self) -> str:
+        return self.broker_url or self.redis_url
+
+    @property
+    def broker_is_redis(self) -> bool:
+        return self.broker_url_effective.startswith(("redis://", "rediss://"))
+
+    @property
     def academic_provider_list(self) -> tuple[str, ...]:
         return tuple(x.strip().lower() for x in self.academic_providers.split(",") if x.strip())
 
@@ -138,6 +149,8 @@ class Settings(BaseSettings):
         if any(o == "*" or not o.startswith(("https://", "http://")) for o in origins):
             problems.append("AG_CORS_ORIGINS must list explicit http(s) origins; '*' is not allowed with "
                             "credentialed requests")
+        if not self.broker_url_effective.startswith(("redis://", "rediss://", "sqla+postgresql")):
+            problems.append("AG_BROKER_URL must be a redis:// URL or a sqla+postgresql URL (the job queue)")
         if not self.database_url.startswith("postgresql"):
             problems.append("AG_DATABASE_URL must point to PostgreSQL (the only supported database)")
         if self.ai_report_suppress_below_percent is not None and not 0 < self.ai_report_suppress_below_percent <= 100:

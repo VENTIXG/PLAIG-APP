@@ -115,3 +115,54 @@ def test_worker_indexes_sources_and_runs_similarity(world, make_client, celery_w
     done = t.get(f"/api/v1/similarity/runs/{run['id']}").json()
     assert done["status"] == "COMPLETED"
     assert done["report"]["union_matched_word_count"] == n
+
+
+@pytest.fixture
+def database_broker_worker(migrated_db, monkeypatch, tmp_path):
+    """A real worker whose job queue is the PostgreSQL database (AG_BROKER_URL=sqla+postgresql…), as in the
+    Windows app's one-PC mode, where there is no Redis."""
+    from ag_core.config import get_settings
+    from ag_core.queue import celery_app
+
+    broker = "sqla+" + migrated_db
+    monkeypatch.setattr(get_settings(), "job_dispatch", "celery")
+    monkeypatch.setattr(get_settings(), "broker_url", broker)
+    # the producer in this process: point the existing Celery app at the database queue
+    monkeypatch.setitem(celery_app.conf, "broker_url", broker)
+    monkeypatch.setitem(celery_app.conf, "broker_transport_options", {"pool_pre_ping": True})
+    celery_app.pool.force_close_all()
+    celery_app._pool = None
+    celery_app.amqp._producer_pool = None
+    env = dict(os.environ, AG_JOB_DISPATCH="celery", AG_BROKER_URL=broker, AG_REDIS_URL="redis://127.0.0.1:1/0")
+    log = open(tmp_path / "worker.log", "wb")  # noqa: SIM115
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "celery", "-A", "ag_worker.main", "worker", "--pool", "solo", "--concurrency", "1",
+         "--queues", "academicguard", "--hostname", "pytest-db@%h", "--without-gossip", "--without-mingle",
+         "--without-heartbeat", "--loglevel", "INFO"],
+        cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    yield proc
+    os.killpg(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+    log.close()
+    celery_app.pool.force_close_all()
+    celery_app._pool = None
+    celery_app.amqp._producer_pool = None
+
+
+def test_worker_with_the_database_as_job_queue(world, make_client, fx, database_broker_worker, tmp_path):
+    from ag_core.services import operations
+
+    assert operations.broker_ok()
+    api = make_client("teacher.a@example.test")
+    r = api.upload(fx("greek_english.pdf"), mime="application/pdf")
+    assert r.status_code == 201, r.text
+    doc = r.json()
+    assert doc["job"]["status"] == "QUEUED"
+    job, _ = _wait(api, doc["job"]["id"])
+    assert job["status"] == "COMPLETED", (job, (tmp_path / "worker.log").read_text(errors="replace")[-3000:])
+    assert "τεχνητή νοημοσύνη" in api.get(f"/api/v1/documents/{doc['id']}/text").json()["text"]
+    assert operations.queue_depth() == 0
+    assert database_broker_worker.poll() is None
