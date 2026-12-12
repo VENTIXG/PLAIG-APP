@@ -30,12 +30,10 @@ import hashlib
 import io
 import json
 import re
-import sys
 from pathlib import Path
 
 CRITERIA = Path(__file__).resolve().parents[1] / "evaluation" / "criteria-aidetect-2.json"
 WORD = re.compile(r"\S+")
-csv.field_size_limit(sys.maxsize)
 
 
 def h(*p: str) -> str:
@@ -68,6 +66,7 @@ def build_pool(raw: Path) -> list[dict]:  # noqa: C901 - one loader block per so
     import pyarrow.parquet as pq
     import zstandard
 
+    csv.field_size_limit(2**31 - 1)  # long TSV fields (pandas' python engine); sys.maxsize overflows on Windows
     out: list[dict] = []
 
     def add(text, lang, cat, source, genre, gen, group, era) -> bool:

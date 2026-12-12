@@ -8,3 +8,21 @@ f97e3d1c295410b40f87ebbba63d1f121a925354:apps/web/tests/reset-token.test.ts:gene
 4c4501b803e80ae9743df79c9c5b3f8eed686be6:scripts/acceptance_test.py:generic-api-key:181
 # The first version of this file quoted the line above in a comment.
 4120732452045642834d2807b4bc622fd7049920:.gitleaksignore:generic-api-key:6
+# Commit 579c78e froze the aidetect-lm 2.0.0 artefacts: their lm_pair.files_sha256 values are the public sha256
+# checksums of model files on the Hugging Face Hub, flagged because the file names (tokenizer files) contain "token".
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:21
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:22
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:23
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:24
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:30
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:31
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:32
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-el-2.0.0.json:generic-api-key:33
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:21
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:22
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:23
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:24
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:30
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:31
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:32
+579c78e445a23b60a36af6fe7940ac42fdbc29f0:ml/artifacts/aidetect-lm-en-2.0.0.json:generic-api-key:33
