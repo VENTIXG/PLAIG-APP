@@ -1,6 +1,6 @@
 # Model card — AI-writing detection (`aidetect` family)
 
-**Deployment status (Phase 5 final audit): no AI-writing model is validated. The engine reports
+**Deployment status (December 2026): no AI-writing model is validated. The engine reports
 `model_unavailable` (or `insufficient_data` for Greek) and never produces a score.**
 Source of every number below: `ml/evaluation/reports/*.json` and docs/AI_DETECTION_EVALUATION.md.
 
@@ -32,13 +32,41 @@ Known failure modes (measured): dialogue transcripts (DialogSum) human FPR 25 %;
 generator (GPT-4) 32.7 %; model-paraphrased AI text flagged 24.7 %; human text rewritten by a model
 flagged 14.5 %. Windows of 50–99 words have 5.26 % FPR.
 
-## 2. Greek — NO MODEL
+## 2. Greek, Phase 3 — NO MODEL (see §3 for the December 2026 attempt)
 
 No public dataset pairs human and machine-generated Greek text of the same genre or prompts. A feasibility
 model separated the available sources perfectly in-distribution yet flagged 73.7 % of human Greek Wikipedia
 windows: it learned genre, not authorship. Status: `insufficient_data`.
 
-## 3. Release enforcement (Phase 5)
+## 3. `aidetect-lm-el 2.0.0` and `aidetect-lm-en 2.0.0` (December 2026) — NOT VALIDATED
+
+| Field | Value |
+|---|---|
+| Artefacts | `aidetect-lm-el-2.0.0.json` (sha256 `6d81d18b…a8bbb`) and `aidetect-lm-en-2.0.0.json` (sha256 `38529290…f8459`), format `aidetect-lm-1`. Frozen in commit `579c78e` before testing; removed from `ml/artifacts/` after they failed |
+| Type | Zero-shot Binoculars score (no learned weights), Platt-calibrated per language, with a threshold set on human development text only |
+| Language models | `BSC-LT/salamandra-2b` and `BSC-LT/salamandra-2b-instruct` (Apache 2.0, 35 European languages), pinned revisions, about 9 GB together; about 2.3 s per window on 4 CPU cores |
+| Unit of analysis | One window of 100–300 words per document |
+| Data | Public Greek and English sources (docs/AI_DETECTION_RESEARCH.md; `ml/datasets/manifests/`) |
+| Registry status | Not registered |
+
+Results against `ml/evaluation/criteria-aidetect-2.json` (test data):
+
+| Criterion | Greek | English | Limit |
+|---|---|---|---|
+| Human FPR, all test sources | 0.37 % | 0.28 % | ≤ 2 % |
+| Highest per-source human FPR | 1.31 % (Wikipedia) | 0.39 % (student essays) | ≤ 3 % |
+| ECE, calibration sources | 0.0105 | 0.0143 | ≤ 0.05 |
+| ROC-AUC | 0.915 | 0.933 | ≥ 0.90 |
+| **Recall at the operating point** | **26.2 %** | **40.3 %** | **≥ 50 %** |
+
+Known failure modes (measured):
+* 2026 AI essays on student prompts: 3.5 % found;
+* Greek ChatGPT school answers: 7.9 % found;
+* Greek EU-Instruct text: 1.8 % found.
+
+Details: docs/AI_DETECTION_EVALUATION.md §6.
+
+## 4. Release enforcement (Phase 5)
 
 A model runs only when **all** of the following hold; each is covered by
 `tests/integration/test_model_release_policy.py`:
@@ -55,7 +83,7 @@ A model runs only when **all** of the following hold; each is covered by
 5. No API endpoint can validate a model. `PATCH /admin/models/{id}` (platform admin) only withdraws or deprecates
    (`INVALID_MODEL_STATUS` for anything else), and every change is audited.
 
-## 4. Ethical considerations
+## 5. Ethical considerations
 
 * False positives harm students; FPR is the primary metric and the thresholds are conservative.
 * Detector outputs must be combined with human judgement and the student's explanation

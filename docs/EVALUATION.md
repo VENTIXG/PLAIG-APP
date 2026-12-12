@@ -25,5 +25,5 @@ run; nothing is estimated. "Synthetic" means ground truth built by construction,
   accent folding merges accent-only word pairs (KNOWN_LIMITATIONS.md §6).
 * **AI writing**: the measured risks (25 % FPR on dialogue transcripts, 5.26 % on short windows, untested on
   student and non-native writing, 99.6 % on Greek with the English model) are the reason no model runs. The
-  release gate (MODEL_CARD.md §3) now recomputes the criteria from measured values and blocks fixtures.
+  release gate (MODEL_CARD.md §4) now recomputes the criteria from measured values and blocks fixtures.
 * **Integrity**: observations are presented with innocent explanations; no score is computed.

@@ -1,0 +1,71 @@
+aidetect-2 (aidetect-lm 2.0.0, el + en): commands as executed and their real output
+====================================================================================
+Machine: 4 vCPU (Xeon, AMX-BF16), 15 GB RAM, no GPU. ML environment: Python 3.12, torch 2.15.0,
+transformers 5.27.1, scikit-learn, pyarrow (a separate venv; not part of the application's lockfile).
+PYTHONPATH=services/language:services/ai_detection:packages/shared. $S = a local scratch directory;
+$RAW = the pinned dataset files of ml/datasets/manifests/ (sha256 verified; text never committed).
+
+Times (UTC)
+-----------
+2026-12-11T22:00Z  held-out sources designated (before any LM-feature result)
+2026-12-11T22:15Z  ml/evaluation/criteria-aidetect-2.json written (commit 43fa5b4)
+2026-12-12T01:23Z  artefacts frozen and pushed (commit 579c78e), before any test window was scored
+2026-12-12         test windows scored, then evaluated once
+
+1. Window pool
+--------------
+$ python -m ml.pipeline.aidetect2 pool $RAW $S/pool.parquet
+15,605 windows (one per source document, 100-300 words); split by sha256 of the document group.
+
+2. Token statistics of the DEV windows of the calibration sources (held-out sources excluded)
+--------------------------------------------------------------------------------------------
+$ python -m ml.pipeline.aidetect2 score $S/pool.parquet $S/sel-dev-cal.json $S/feats-dev.jsonl \
+    --observer $S/models/BSC-LT__salamandra-2b --performer $S/models/BSC-LT__salamandra-2b-instruct \
+    --config ml/pipeline/lmpair-salamandra-2b.json --only-binoculars
+6,003 dev calibration windows. 1,300 statistics were reused from the pilot run (same code, texts
+unchanged by normalisation; parity with the module checked: max abs difference 0.0); the scorer
+printed "to score: 4703", was interrupted by a container restart, resumed with "to score: 605".
+Result lines: 6003, errors: 0.
+
+3. Fit (dev only) and freeze
+----------------------------
+$ python -m ml.pipeline.aidetect2 fit $S/pool.parquet $S/feats-dev.jsonl \
+    --config ml/pipeline/lmpair-salamandra-2b.json --models-dir $S/models \
+    --out-dir ml/artifacts --report ml/evaluation/reports/fit-aidetect-2.json
+el: dev windows human 2476, ai 1018; Platt a 24.6392, b 20.5324; ai threshold p 0.926717
+    (bino <= 0.730343); dev pooled human FPR 0.0028 (wikipedia 0.0095, others 0.0)
+en: dev windows human 1243, ai 1266; Platt a 37.7336, b 34.4560; ai threshold p 0.968409
+    (bino <= 0.822429); dev pooled human FPR 0.0048 (persuade 0.0082, hc3 0.0)
+artefact sha256: aidetect-lm-el-2.0.0.json 6d81d18b7617b5eecb078a77f52e6e4992f488ee9c0a4a4830bf2297eaca8bbb
+                 aidetect-lm-en-2.0.0.json 38529290e6601d781ec96b3b862360a8500be7a443d365a58f3621ecf66b8459
+model.safetensors sha256 (local) = Hub LFS id: observer 895a734b…406f3, performer 9aabb07d…27490
+
+4. Token statistics of all TEST windows (calibration and held-out sources), after the freeze
+------------------------------------------------------------------------------------------
+$ python -m ml.pipeline.aidetect2 score $S/pool.parquet $S/sel-test.json $S/feats-test.jsonl ...(as above)
+"to score: 7666"; result lines: 7666, errors: 0.
+
+5. Evaluation against criteria-aidetect-2
+-----------------------------------------
+$ sha256sum ml/artifacts/aidetect-lm-*.json
+6d81d18b7617b5eecb078a77f52e6e4992f488ee9c0a4a4830bf2297eaca8bbb  aidetect-lm-el-2.0.0.json
+38529290e6601d781ec96b3b862360a8500be7a443d365a58f3621ecf66b8459  aidetect-lm-en-2.0.0.json
+$ python -m ml.pipeline.aidetect2 evaluate $S/pool.parquet $S/feats-test.jsonl \
+    --artifact ml/artifacts/aidetect-lm-el-2.0.0.json --artifact ml/artifacts/aidetect-lm-en-2.0.0.json \
+    --ngram-artifact ml/models/aidetect-en-1.0.0.json.gz --report ml/evaluation/reports/evaluate-aidetect-2.json
+el FAILED {"min_human_test_windows": true, "min_ai_test_windows": true, "calibration_sources_pooled_fpr": true, "calibration_sources_pooled_fpr_wilson95_upper": true, "calibration_sources_ece": true, "every_human_source_fpr": true, "all_human_pooled_fpr": true, "all_sources_roc_auc": true, "all_ai_recall": false, "pseudo_document_fpr": true}
+en FAILED {"min_human_test_windows": true, "min_ai_test_windows": true, "calibration_sources_pooled_fpr": true, "calibration_sources_pooled_fpr_wilson95_upper": true, "calibration_sources_ece": true, "every_human_source_fpr": true, "all_human_pooled_fpr": true, "all_sources_roc_auc": true, "all_ai_recall": false, "pseudo_document_fpr": true}
+
+Decision: both languages FAILED one pre-registered requirement (all_ai_recall: el 0.2623, en 0.4029;
+minimum 0.5). Neither artefact is registered; the frozen files were removed from ml/artifacts/ after
+the evaluation (they remain in commit 579c78e). Full metrics: ml/evaluation/reports/evaluate-aidetect-2.json.
+
+6. Unit tests and static checks
+-------------------------------
+$ .venv/bin/pytest -q tests/unit/test_aidetect2_pipeline.py tests/unit/test_ml_metrics.py -p no:cacheprovider
+..........                                                               [100%]
+10 passed in 3.31s
+$ .venv/bin/ruff check .
+All checks passed!
+$ python3 scripts/release.py check
+version 0.9.0: consistent

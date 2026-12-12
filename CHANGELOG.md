@@ -4,6 +4,21 @@ All notable changes to AcademicGuard AI. The format follows [Keep a Changelog](h
 and the project uses [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are releases for pilot
 deployments: interfaces may still change between minor versions (see docs/GITHUB_RELEASE_GUIDE.md).
 
+## [Unreleased]
+
+### Added
+
+- **AI-writing detection research and a second model family, `aidetect-2` (not validated).**
+  - Research: a search of recent public datasets, with a focus on Greek (docs/AI_DETECTION_RESEARCH.md).
+  - Data: new dataset manifests for Greek civics Q&A, DemosQA, GreekReddit, SciPar, tagengo GPT-4, the 2026
+    dropslop AI essays and PERSUADE 2.0.
+  - Code: token statistics of an open Greek-capable model pair (`ag_ai_detection.lmstats`) and the
+    `ml/pipeline/aidetect2.py` pipeline, with criteria pre-registered in `ml/evaluation/criteria-aidetect-2.json`.
+  - Result: neither language passed. The share of human text flagged was low on test data (Greek 0.37 %,
+    English 0.28 %, student essays 0.39 %). Recall was below the 50 % minimum: 26.2 % in Greek, 40.3 % in English,
+    and 3.5 % on 2026 AI essays (docs/AI_DETECTION_EVALUATION.md §6). No model was registered.
+  - Unchanged: the application still shows no AI-writing percentage.
+
 ## [0.9.0] - 2026-12-11
 
 First versioned release. It contains the five development phases (document management, similarity against

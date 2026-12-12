@@ -127,7 +127,19 @@ that cover Greek:
 * about 1.4 tokens per Greek word, against 6.3 for Qwen3-0.6B, whose Greek is mostly byte-level;
 * EuroLLM-1.7B was not used because it is gated.
 
-The statistics are the Binoculars score, Fast-DetectGPT curvature, perplexity, entropy and rank. The
-operating threshold is calibrated on **human text only**, across genres, so that the share of human
+The module `ag_ai_detection.lmstats` computes twelve token statistics: the Binoculars score, Fast-DetectGPT
+curvature, perplexity, entropy, rank and others. After a development pilot, the detector uses the **Binoculars
+score alone**. In Greek, regressions on all statistics had learned genre. The pilot numbers are in
+docs/AI_DETECTION_EVALUATION.md §6.2.
+
+The operating threshold is calibrated on **human text only**, across genres, so that the share of human
 windows flagged is controlled. The development and test splits and the criteria are in
-`ml/evaluation/criteria-aidetect-2.json`, which was written before any test window was scored.
+`ml/evaluation/criteria-aidetect-2.json`, which was written before any development result was seen and
+before any test window was scored.
+
+**Outcome (2026-12-12):** neither language was validated.
+* The share of human texts flagged stayed low on test data: 0.37 % in Greek and 0.28 % in English.
+* Recall at that level was 26.2 % in Greek and 40.3 % in English; the minimum was 50 %.
+* Recall was 3.5 % on 2026 AI essays and 7.9 % on Greek ChatGPT school answers.
+
+Details: docs/AI_DETECTION_EVALUATION.md §6–7.

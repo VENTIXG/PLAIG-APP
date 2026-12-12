@@ -83,8 +83,8 @@ step for the owner (§7).
 
 | Item | Blocked by | What would unblock it |
 |---|---|---|
-| English AI-writing detection | The trained model failed validation: its false-positive rate on out-of-distribution human text was 7.26 % (limit 5 %) | More diverse human-written English data, a new model and a new untouched test set (docs/AI_DETECTION_EVALUATION.md) |
-| Greek AI-writing detection | No suitable licensed data of human and machine Greek text | Such a corpus, then training and evaluation under the same rules |
+| English AI-writing detection | Two models failed validation. `aidetect-en 1.0.0` flagged 7.26 % of out-of-distribution human text (limit 5 %). `aidetect-lm-en 2.0.0` (December 2026) flagged only 0.28 % of human text but found 40.3 % of AI text (minimum 50 %), and 3.5 % of 2026 AI essays | Training and test data from current generators, a stronger or supervised detector, and a new untouched test set (docs/AI_DETECTION_EVALUATION.md §7) |
+| Greek AI-writing detection | `aidetect-lm-el 2.0.0` (December 2026) failed validation: it flagged 0.37 % of human Greek text but found 26.2 % of AI text (minimum 50 %), and 7.9 % of Greek ChatGPT school answers. No public corpus of Greek student writing exists | Greek student essays collected with consent, AI essays on the same assignments from current models, then a new model and test under the same rules (docs/AI_DETECTION_EVALUATION.md §7) |
 | CORE, Europe PMC, arXiv, DOAJ | Not implemented; their hosts are not reachable from the development environment | Network access and an implementation reviewed for terms of use |
 | Tests on Firefox, Safari and real devices | Not available in the development environment | Testing on those browsers and devices (docs/CROSS_PLATFORM_INSTALLATION.md §C) |
 | Settings only the owner can change | Licence; Actions, rulesets and code-security settings; package visibility; pushing a release tag | §7 |

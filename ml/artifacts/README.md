@@ -8,3 +8,6 @@ evaluation report that passed every pre-registered criterion
 
 Artefacts that failed validation are not committed; see `ml/evaluation/reports/` and
 docs/AI_DETECTION_EVALUATION.md.
+
+The `aidetect-lm` 2.0.0 artefacts (format `aidetect-lm-1`, Greek and English) were committed here
+in commit `579c78e`, to freeze them before testing. They were removed after they failed validation.
