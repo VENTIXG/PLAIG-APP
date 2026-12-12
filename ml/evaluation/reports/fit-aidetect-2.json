@@ -1,0 +1,99 @@
+{
+ "artifact_format": "aidetect-lm-1",
+ "criteria": "criteria-aidetect-2",
+ "data": "DEV windows of the calibration sources only (held-out sources and every TEST window unread)",
+ "languages": {
+  "el": {
+   "artifact": "aidetect-lm-el-2.0.0.json",
+   "artifact_sha256": "6d81d18b7617b5eecb078a77f52e6e4992f488ee9c0a4a4830bf2297eaca8bbb",
+   "dev_ai_recall_at_threshold": {
+    "el-eu-instruct": {
+     "n": 496,
+     "recall": 0.016129032258064516
+    },
+    "el-gpt4-selfinstruct": {
+     "n": 522,
+     "recall": 0.6283524904214559
+    }
+   },
+   "dev_human_fpr_at_threshold": {
+    "per_source": {
+     "el-greekreddit": 0.0,
+     "el-legal": 0.0,
+     "el-scipar": 0.0,
+     "el-wikipedia": 0.009510869565217392
+    },
+    "pooled": 0.002827140549273021
+   },
+   "dev_windows": {
+    "ai": 1018,
+    "human": 2476
+   },
+   "dev_windows_per_source": {
+    "el-eu-instruct/ai": 496,
+    "el-gpt4-selfinstruct/ai": 522,
+    "el-greekreddit/human": 285,
+    "el-legal/human": 520,
+    "el-scipar/human": 935,
+    "el-wikipedia/human": 736
+   },
+   "dev_windows_within_eps_below_threshold": 0,
+   "platt": {
+    "a": 24.63917214723986,
+    "b": 20.53237164927292
+   },
+   "thresholds": {
+    "ai": 0.926716956450165,
+    "ai_score": -0.7303432358970642,
+    "low": 0.2
+   }
+  },
+  "en": {
+   "artifact": "aidetect-lm-en-2.0.0.json",
+   "artifact_sha256": "38529290e6601d781ec96b3b862360a8500be7a443d365a58f3621ecf66b8459",
+   "dev_ai_recall_at_threshold": {
+    "en-hc3": {
+     "n": 522,
+     "recall": 0.6877394636015326
+    },
+    "en-tagengo-gpt4": {
+     "n": 744,
+     "recall": 0.3481182795698925
+    }
+   },
+   "dev_human_fpr_at_threshold": {
+    "per_source": {
+     "en-hc3": 0.0,
+     "en-persuade": 0.008207934336525308
+    },
+    "pooled": 0.004827031375703942
+   },
+   "dev_windows": {
+    "ai": 1266,
+    "human": 1243
+   },
+   "dev_windows_per_source": {
+    "en-hc3/ai": 522,
+    "en-hc3/human": 512,
+    "en-persuade/human": 731,
+    "en-tagengo-gpt4/ai": 744
+   },
+   "dev_windows_within_eps_below_threshold": 0,
+   "platt": {
+    "a": 37.733569334355046,
+    "b": 34.45596314401054
+   },
+   "thresholds": {
+    "ai": 0.9684089586941198,
+    "ai_score": -0.8224290146102905,
+    "low": 0.2
+   }
+  }
+ },
+ "low_threshold_rule": "calibrated probability 0.2, or the ai threshold if that is lower",
+ "numpy": "2.5.5",
+ "python": "3.12.13",
+ "score": "-bino",
+ "sklearn": "1.10.0",
+ "threshold_rule": "On DEV windows of the calibration human sources: the lowest score threshold at which the pooled false-positive rate is <= 0.005 AND the false-positive rate of every calibration human source is <= 0.01. Expressed as a calibrated probability (Platt scaling fitted on dev calibration windows)."
+}
